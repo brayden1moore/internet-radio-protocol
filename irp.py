@@ -1774,6 +1774,12 @@ class Stream:
             if not self.now_playing:
                 self.status = 'Offline'
 
+        elif self.name == 'Great Circles':
+            info = requests.get(self.info_link, timeout=TIMEOUT).json()
+            self.now_playing = extract_value(info, ['metadata'])
+            self.status = "Live"
+        
+
         ### MARK: STATION LOGIC END
 
     def set_last_updated(self):
@@ -1819,6 +1825,21 @@ class Stream:
                             print('DATE2',date)                   
                             if date < datetime.now().date():
                                 self.status = 'Re-Run'
+                    else:
+                        # "24Aug2025" (day, month name, year run together)
+                        date3 = re.search(r"\b(\d{1,2})([A-Za-z]{3,9})(\d{4})\b", self.one_liner)
+                        if date3:
+                            months = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec']
+                            mon = date3.group(2)[:3].lower()
+                            if mon in months:
+                                try:
+                                    date = datetime(int(date3.group(3)), months.index(mon) + 1,
+                                                    int(date3.group(1))).date()
+                                    print('DATE3', date)
+                                    if date < datetime.now().date():
+                                        self.status = 'Re-Run'
+                                except ValueError:
+                                    pass   # not a real date (e.g. 31Feb)
                     
 
     def stream_check(self):
@@ -3757,6 +3778,26 @@ Stream(
         hidden = False,
         song_basis = False,
         bmo_desc="A freaked-out station from a small town in Pennsylvania. Experimental and very fun."
+),
+Stream(
+        name = 'Great Circles',
+        logo = "https://internetradioprotocol.org/logos/greatcircles.png",
+        location = 'Philadelphia',
+        country = "US",
+        lat = 39.952583,
+        lon =  -75.165222,
+        info_link = "https://audio-edge-qse4n.yyz.g.radiomast.io/799da8fd-389e-4923-9068-77c725c6e82f/metadata",
+        stream_link = 'https://audio-edge-qse4n.yyz.g.radiomast.io/799da8fd-389e-4923-9068-77c725c6e82f?gc_live=1795408085211',
+        main_link = 'https://greatcircles.net',
+        about = "Built on 15+ years experience in promoting music and events, Great Circles is a community-centered platform that brings the sounds of Philadelphia to the world – and the sounds of the world to Philadelphia. Our online radio station, record label, multimedia events, distinctly curated record shop, and sound studio form an ecosystem that empowers, elevates and supports musicians, DJs and creators across our community.",
+        support_link = 'https://greatcircles.bandcamp.com/music',
+        insta_link = 'https://www.instagram.com/great_circles_grcr/',
+        soundcloud_link = "https://soundcloud.com/great-circles",
+        archive_link = "https://soundcloud.com/great-circles",
+        bandcamp_link = 'https://greatcircles.bandcamp.com/music',
+        hidden = False,
+        song_basis = False,
+        bmo_desc="An eclectic Philadelphia institution."
 )
 
 
