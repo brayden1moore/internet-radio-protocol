@@ -2910,7 +2910,8 @@ Stream(
         insta_link = "https://www.instagram.com/we_are_various/",
         bandcamp_link = None,
         soundcloud_link = None,
-        archive_link = None
+        archive_link = None,
+        hidden=True
 ),
 Stream(
         name = "n10.as",
@@ -3798,6 +3799,24 @@ Stream(
         hidden = False,
         song_basis = False,
         bmo_desc="An eclectic Philadelphia institution."
+),
+Stream(
+    name = 'Newtown Radio',
+    logo = "https://internetradioprotocol.org/logos/newtown.png",
+    location = 'Brooklyn',
+    country = "US",
+    lat = 40.7127281,
+    lon = -74.0060152,
+    info_link = "https://public.radio.co/stations/s0d090ee43/status",
+    stream_link = 'https://audio-edge-qse4n.yyz.g.radiomast.io/799da8fd-389e-4923-9068-77c725c6e82f?gc_live=1795408085211',
+    main_link = 'https://newtownradio.com',
+    about = "Newtown Radio is a freeform internet radio station broadcasting around the clock from Bushwick, Brooklyn. It was founded in 2009 by Mark Brinda in the iconic Danbro Studios building, a former brewery that is now home to hundreds of bands, recording studios and venues.",
+    support_link = 'https://newtownradio.com/#merch',
+    insta_link = 'https://www.instagram.com/newtownradio/',
+    archive_link = "https://www.mixcloud.com/newtownradiobk/",
+    hidden = True,
+    song_basis = False,
+    bmo_desc=""    
 )
 
 
