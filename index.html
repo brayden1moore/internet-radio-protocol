@@ -186,20 +186,29 @@
                         </div>
 
                     </div>
-                    <div id="modal-from-the-show" class="modal-header">Now Playing</div>
-                    <div class="modal-description" id="modal-show-container">
-                        <div id="modal-show-logo-container"></div>
-                        <div id="modal-subtitle-container"></div>
+                    <div id="modal-now">
+                        <div id="modal-from-the-show" class="modal-header">Now playing</div>
+                        <div class="modal-description" id="modal-show-container">
+                            <div id="modal-show-logo-container"></div>
+                            <div id="modal-subtitle-container"></div>
+                        </div>
                     </div>
 
                     <div id="modal-blurb-div">
-                        <div id="modal-from-us" class="modal-header">About the Station</div>
+                        <div id="modal-from-us" class="modal-header">About the station</div>
                         <div id="modal-blurb" class="modal-description"></div>
                     </div>
 
+                    <!-- a horizontal row of cards, like "Songs we've heard" on the page -->
+                    <div id="modal-songs">
+                        <div class="modal-header"></div>
+                        <div id="modal-songs-list"></div>
+                    </div>
+
                     <div id="modal-dna">
+                        <div id="modal-stats-header" class="modal-header">Stats</div>
                         <div id="modal-similar">
-                            <div class="modal-header">You Might Like</div>
+                            <div class="modal-header">You might like</div>
                             <div id="modal-similar-list"></div>
                         </div>
                         <div id="modal-radar"></div>
@@ -210,21 +219,17 @@
                                 <div class="metric-compare"></div>
                             </div>
                             <div class="metric" id="metric-year">
-                                <div class="modal-header">Median Release</div>
+                                <div class="modal-header">Median release</div>
                                 <div class="metric-value"></div>
                                 <div class="metric-compare"></div>
                             </div>
                             <div class="metric" id="metric-artist">
-                                <div class="modal-header">Top Artist</div>
+                                <div class="modal-header">Top artist</div>
                                 <div class="metric-value metric-artist"></div>
                                 <div class="metric-compare"></div>
                             </div>
 
                             <div class="metric-warning"></div>
-                            <div id="modal-songs">
-                                <div class="modal-header"></div>
-                                <div id="modal-songs-list"></div>
-                            </div>
                         </div>
                     </div>
                 </div>
@@ -315,7 +320,19 @@
 
         <div id="shelves"></div>
 
+        <div id="heard" hidden>
+            <div class="category-header">Songs we've heard</div>
+            <div id="heard-row"></div>
+        </div>
+        <div id="heard-menu" hidden></div>
+
+        <div id="all-stations-header" class="category-header">All stations</div>
+
         <div id="view-selector">
+            <!-- search first; sort / globe / add station to its right -->
+            <div id="search-bar">
+                <input id="search-stations" placeholder='Search'></input>
+            </div>
             <img  class="view-icon" id="change-sort-icon"  onclick="sortStations(true)">
             <!--<img  class="view-icon" id="filter-button"  onclick="toggleFilters" src="assets/filtericon.png">-->
             <img class="view-icon" id="list-button" src="assets/listicon.png">
@@ -326,9 +343,6 @@
                 <input id="add-station-search" placeholder='Search Community Radio Index'></input>
             </div>
             <img class="view-icon" data-status="closed" title="Add a station from the Community Radio Index" id="plus-button" src="assets/plusicon.png">
-            <div id="search-bar">
-                <input id="search-stations" placeholder=''></input>
-            </div>
         </div>
 
         <div id="globe-and-list-container">
@@ -402,7 +416,7 @@
             <a class="footer-link" target="_blank" href="https://forms.gle/eWZTmtNRinxrtz587">Request a Station</a><br><br>
             <span id="hits"></span>&nbsp;visits
         </div>
-        <div id="scud-logo-div"><img id="scud-logo" src='/assets/appicontrans.png'></div>
+        <div id="scud-logo-div"><img id="scud-logo" src='/assets/appicon1024.png'></div>
         </body></html><style>
 
     .footer-link {
@@ -1276,28 +1290,72 @@
         font-size: 12pt;
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
+    /* same type as the song cards' second line */
     .similar-meta {
         font-family: 'Favorit';
-        font-size: 10pt;
-        opacity: 0.5;
+        font-size: 8pt; line-height: 1.3; margin-top: 1px;
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
+    @media (min-aspect-ratio: 8/10) { .similar-meta { font-size: 9pt; } }
     .similar-row .info-icon { margin: 0 10px; cursor: pointer; }
 
-    @media (min-width: 916px) {
-        #modal-dna { flex-direction: row; align-items: flex-start; }
-        #modal-radar { flex: 0 0 500px; margin: 0; order: 2; margin-top: 12px; }
-        /* the row is as tall as its tallest column (usually stats + songs);
-           You Might Like stretches its list to end on the same line */
-        #modal-dna { align-items: stretch; }
-        #modal-radar { align-self: flex-start; }
-        #modal-similar { order: 3; display: flex; flex-direction: column; }
-        #modal-similar-list { flex: 1 1 0; min-height: 27rem; max-height: none; }
-        #modal-songs-list { max-height: none; overflow: visible; }
-        #modal-metrics { order: 1; flex: 0 0 310px; flex-direction: column; flex-wrap: nowrap; gap: 10px; }
-        #modal-songs { flex: none; margin-top: 0px; }
-        #modal-metrics .metric { flex: none; }
+    /* Songs We've Heard in the station modal: the same cards as the
+       page's "Songs we've heard" row, scrolling sideways. */
+    #modal-songs { display: none; margin-top: 20px; }
+    #modal-stats-header { order: 0; margin-top: 0; }
+    #modal-songs .modal-header { margin-top: 0; }
+    #modal-songs-list {
+        display: flex; flex-wrap: nowrap; gap: 1px; max-height: none;
+        overflow-x: auto; overflow-y: hidden; padding: 8px 0 2px;
+        scrollbar-width: none; -webkit-overflow-scrolling: touch;
     }
+    #modal-songs-list::-webkit-scrollbar { display: none; }
+    .heard-cover.blank { background: rgb(225, 225, 225); }
+
+    @media (min-width: 916px) {
+        /* Full width. Header: station on the left, Now Playing on the right.
+           Then the songs row. Then the station's DNA as one framed panel
+           (radar + its numbers together, so the radar isn't floating), with
+           You Might Like beside it, ending on the same line. */
+        #modal-content {
+            display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            column-gap: 32px; align-items: start;
+        }
+        #modal-logo-and-links { grid-column: 1; }
+        #modal-now { grid-column: 2; padding-top: 6px; padding-right: 48px; }   /* level with the name, clear of the ✕ */
+        #modal-now .modal-header { margin-top: 0; }
+        #modal-blurb-div, #modal-songs, #modal-dna { grid-column: 1 / -1; }
+
+        #modal-dna[style*="flex"] { display: grid !important; }
+        #modal-dna {
+            grid-template-columns: minmax(0, 1fr) 250px minmax(0, 1fr);
+            grid-template-areas:
+                "stats   stats   similar"
+                "radar   metrics similar";
+            grid-template-rows: auto 1fr;
+            column-gap: 0; row-gap: 0; align-items: stretch; margin-top: 26px;
+        }
+        #modal-stats-header { grid-area: stats; margin: 0; }
+        /* 4. pinned to the top of its frame: when hovering You Might Like adds
+           comparison text and the panel grows, the radar stays put */
+        #modal-radar {
+            grid-area: radar; margin: 0; width: auto; align-self: stretch;
+            border: 1px solid white; border-right: none; border-top: none;
+            padding: 22px 26px; display: flex; align-items: flex-start; justify-content: center;
+        }
+        #modal-metrics .metric-compare { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        #modal-radar .radar-svg { max-width: 420px; }
+        #modal-metrics {
+            grid-area: metrics; border: 1px solid white; border-top: none; padding: 14px 16px;
+            display: flex; flex-direction: column; justify-content: flex-start; gap: 14px; flex-wrap: nowrap;
+        }
+        #modal-metrics .metric { flex: none; }
+        #modal-similar { grid-area: similar; margin-left: 32px; display: flex; flex-direction: column; min-width: 0; }
+        #modal-stats-header { display: block; }
+        #modal-similar-list { flex: 1 1 0; min-height: 0; max-height: none; overflow-y: auto; }
+    }
+
+    .dark #modal-radar, .dark #modal-metrics { border-color: var(--line); }
 
     .dark .similar-row,
     .dark .similar-row img { border-color: var(--line); }
@@ -2366,8 +2424,9 @@
 
         :root {
             --pulse: pulse;
-            --player-paused-color: rgb(243,243,243);
-            --player-color: yellow;
+            /* frosted, like the top bar (was yellow / gray) */
+            --player-paused-color: rgba(255, 255, 255, 0.5);
+            --player-color: rgba(255, 255, 255, 0.5);
         }
 
          @keyframes pulse {
@@ -2640,6 +2699,99 @@
         }
         #dark-toggle:hover { background: black; color: white; }        
         
+
+        /* ---- top bar: "Last updated" strip hidden for now ---- */
+        #last-up { display: none !important; }
+
+        /* ---- search first in the controls row ---- */
+        #view-selector #search-bar { width: 200px; border-right: 1px solid white; }
+        /* the title sits on the search row like the other sections' titles */
+        #all-stations-header { margin-bottom: 0; }
+        .dark #view-selector #search-bar { border-right-color: var(--line); }
+
+        /* ---- frosted player (matches the top bar) ---- */
+        #player {
+            backdrop-filter: saturate(180%) blur(20px);
+            -webkit-backdrop-filter: saturate(180%) blur(20px);
+        }
+        /* The share button sat on a solid patch to hide long text under it;
+           on glass that patch shows, so clip the text before it instead. */
+        #share-icon { background-color: transparent !important; }
+        #player-things { max-width: calc(100% - 90px); overflow: hidden; }
+        .dark #player { color: #fff; }
+        .dark #player #play-icon path, .dark #player #pause-icon g { fill: #fff; }
+
+        /* ---- Find me: removed from the page ---- */
+        #finder { display: none !important; }
+
+        /* ---- songs we've heard ---- */
+        #heard { margin-bottom: 20px; }   /* same as Recently played */
+        #heard[hidden] { display: none; }
+        #heard-row {
+            display: flex; flex-wrap: nowrap; gap: 1px;            /* like the shows row */
+            overflow-x: auto; overflow-y: hidden; padding: 8px 0 2px;
+            scrollbar-width: none; -webkit-overflow-scrolling: touch;
+        }
+        #heard-row::-webkit-scrollbar { display: none; }
+        .heard-item {
+            --heard-art: 48px;
+            flex: 0 0 auto; display: flex; align-items: center; gap: 8px;
+            width: 210px; padding: 6px; cursor: pointer;
+            background-color: rgb(243, 243, 243);   /* same grey as the station tiles */
+            user-select: none; -webkit-user-select: none;
+            animation: fadeIn 0.5s ease-out;
+        }
+        .heard-item:hover, .heard-item.open { background-color: #FFFF00; color: #000; }
+        .heard-item.heard-more {
+            width: auto; min-width: 90px; justify-content: center;
+            font-family: 'Favorit'; font-size: 10pt; letter-spacing: -0.04em;
+        }
+        .heard-more.loading { opacity: 0.6; cursor: default; }
+        .heard-cover {
+            flex: 0 0 auto; width: var(--heard-art); height: var(--heard-art);
+            object-fit: cover; display: block;
+        }
+        .heard-text { min-width: 0; }
+        .heard-song {
+            font-family: 'Archivo Bold'; font-size: 10pt; letter-spacing: -0.02em; line-height: 1.2;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .heard-sub {
+            font-family: 'Favorit'; font-size: 8pt; line-height: 1.3; margin-top: 1px;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .heard-meta {
+            display: flex; align-items: center; gap: 4px; margin-top: 2px;
+            font-family: 'Favorit'; font-size: 8pt; line-height: 1.3;
+            white-space: nowrap; overflow: hidden;
+        }
+        .heard-meta span { overflow: hidden; text-overflow: ellipsis; opacity: 0.7; }
+        .heard-logo { flex: 0 0 auto; width: 12px; height: 12px; object-fit: cover; }
+        @media (min-aspect-ratio: 8/10) {
+            .heard-item { --heard-art: 60px; width: 250px; }
+            .heard-song { font-size: 11pt; }
+            .heard-meta, .heard-sub { font-size: 9pt; }
+            .heard-logo { width: 14px; height: 14px; }
+        }
+        #heard-menu {
+            position: fixed; z-index: 2147483000; min-width: 160px;   /* above the station modal */
+            background: rgba(225, 225, 225, 0.55);                    /* grey frosted glass */
+            backdrop-filter: saturate(180%) blur(20px);
+            -webkit-backdrop-filter: saturate(180%) blur(20px);
+            border: 1px solid white;
+            font-family: 'Favorit'; font-size: 10pt;
+        }
+        #heard-menu[hidden] { display: none; }
+        /* links site-wide get a bottom border; here only the dividers */
+        #heard-menu a { display: block; padding: 6px 10px; color: #000; text-decoration: none; cursor: pointer; border-bottom: none; }
+        #heard-menu a + a { border-top: 1px solid white; }
+        #heard-menu a:hover { background: #FFFF00; color: #000; }
+        .dark .heard-item { background-color: var(--panel); color: #fff; }
+        .dark .heard-item:hover, .dark .heard-item.open { background-color: var(--accent); color: #000; }
+        .dark #heard-menu { background: rgba(0, 0, 0, 0.4); border-color: var(--line); }
+        .dark #heard-menu a { color: #fff; }
+        .dark #heard-menu a:hover { color: #000; }
+
         /* ---- recently played shelf ---- */
         #shelves { margin-bottom: 20px; }
         .shelf[hidden] { display: none; }
@@ -2869,7 +3021,8 @@
             --panel: #0d0d0d;          
             --accent: #ffff00;          
             --pulse: dark-pulse;        
-            --player-paused-color: #1c1c1c;
+            --player-paused-color: rgba(0, 0, 0, 0.4);
+            --player-color: rgba(0, 0, 0, 0.4);
             background-color: #000;     
             color-scheme: dark;
         }
@@ -2997,7 +3150,7 @@
         /* ---- footer ---- */
         .dark a { color: #fff; border-bottom-color: var(--line); }
         .dark a:hover { background-color: #fff; color: #000; }
-        .dark #scud-logo { filter: invert(1); }
+        /* the yellow face stays yellow in dark mode */
         
         </style><script>
 
@@ -3946,6 +4099,8 @@
             const liveText = `${live + offline + rerun} of the world's most thoughtfully curated internet radio stations, meticulously tracked. `;
 
             document.getElementById('shows-now').textContent = `Shows on now (${showsAdded})`;
+            const allHeader = document.getElementById('all-stations-header');
+            if (allHeader) allHeader.textContent = `All stations (${live + offline + rerun})`;
             const hitsContainer = document.getElementById('hits');
 
             const lastUp = document.getElementById('last-up');
@@ -3967,7 +4122,8 @@
                         lastUpdatedValue = formatter.format(lastUpdateDate);
                         const updatedText = 'Last updated ' + lastUpdatedValue + '.';
 
-                        marqueeText(lastUp, liveText + updatedText, { speed: 40 });
+                        // the "N of the world's most…" tagline is hidden for now
+                        marqueeText(lastUp, updatedText, { speed: 40 });
             
 
                         /*
@@ -4335,11 +4491,27 @@
         // search 
         const searchInput = document.getElementById('search-stations');
         const items = document.getElementsByClassName('a-station-container');
+        // Countries aren't printed on the cards, so add each station's
+        // country name (and a few common short forms) to what's searched.
+        const regionNames = (typeof Intl !== 'undefined' && Intl.DisplayNames)
+            ? new Intl.DisplayNames(['en'], { type: 'region' }) : null;
+        const COUNTRY_ALIASES = {
+            US: 'usa america united states', GB: 'uk britain great britain england scotland wales',
+            AE: 'uae', KR: 'korea', NL: 'holland', CZ: 'czech republic',
+        };
+        function countryText(id) {
+            const code = (typeof info !== 'undefined' && info && info[id] && info[id].country) || '';
+            if (!code) return '';
+            let name = '';
+            try { name = regionNames ? regionNames.of(code.toUpperCase()) || '' : ''; } catch (e) {}
+            return ` ${name} ${COUNTRY_ALIASES[code.toUpperCase()] || ''}`;
+        }
+
         searchInput.addEventListener('input', function() {
-            const filter = searchInput.value.toLowerCase();
+            const filter = searchInput.value.toLowerCase().trim();
 
             for (let i = 0; i < items.length; i++) {
-                const itemText = items[i].textContent || items[i].innerText; 
+                const itemText = (items[i].textContent || items[i].innerText || '') + countryText(items[i].id);
 
                 if (itemText.toLowerCase().includes(filter)) {
                     items[i].style.display = ""; 
@@ -5299,7 +5471,7 @@
         const artist = sp.top_artist
             ? [...new Set(String(sp.top_artist).split(/\s*,\s*/).filter(Boolean))].join(', ')
             : null;
-        fill(metricArtist, artist ? `${escapeHtml(artist)}<small>${sp.top_artist_n ? ' ' + sp.top_artist_n + ' plays' : ''}</small>` : null);
+        fill(metricArtist, artist ? escapeHtml(artist) : null);
         metricArtist.querySelector('.metric-value').title = artist || '';
         fill(metricObsc, sp.obsc_mean == null ? null : `${sp.obsc_mean}<small>/100</small>`);
         metricWarning.textContent = sp.coverage_warning || '';
@@ -5312,36 +5484,62 @@
 
     function renderStationSongs(station) {
         modalSongs.style.display = 'none';
-        modalSongsList.innerHTML = ''; modalSongsList.scrollTop = 0;
-        modalSongs.querySelector('.modal-header').textContent = `Songs We've Heard`;
-        fetch(`${SONGS_URL}${encodeURIComponent(station)}?n=10&cacheBust=${Math.random()}`)
-            .then(r => r.ok ? r.json() : [])
-            .then(songs => {
-                if (modalContainer.dataset.station !== station || !songs.length) return;
-                songs.forEach(song => {
-                    const row = document.createElement('div');
-                    row.className = 'song-row';
-                    const t = document.createElement('div');
-                    t.className = 'song-title';
-                    t.textContent = song.title;
-                    const a = document.createElement('div');
-                    a.className = 'song-artist';
-                    // credits often repeat each name ("A, A, A, B, B, B"): keep each once
-                    const artist = [...new Set(String(song.artist).split(/\s*,\s*/).filter(Boolean))].join(', ');
-                    a.textContent = song.year ? `${artist} · ${song.year}` : artist;
-                    row.title = `${artist} — ${song.title}` + (song.show ? ` (heard on ${song.show})` : '');
-                    row.append(t, a);
-                    if (song.show) {
-                        const sh = document.createElement('div');
-                        sh.className = 'song-show';
-                        sh.textContent = `heard on ${decodeHtmlEntities(song.show)}`;
-                        row.appendChild(sh);
-                    }
-                    modalSongsList.appendChild(row);
+        modalSongsList.innerHTML = ''; modalSongsList.scrollLeft = 0;
+        modalSongs.querySelector('.modal-header').textContent = `Songs we've heard`;
+
+        const seen = new Set();   // songs already in the row
+        let total = Infinity;     // distinct songs we know for the station (X-Total-Songs)
+
+        const more = document.createElement('div');
+        more.className = 'heard-item heard-more';
+        more.textContent = 'More';
+
+        // n random songs; only ones not already shown are added (before "More")
+        function fetchSongs(n) {
+            return fetch(`${SONGS_URL}${encodeURIComponent(station)}?n=${n}&links=1&cacheBust=${Math.random()}`)
+                .then(r => {
+                    const t = parseInt(r.headers.get('X-Total-Songs'), 10);
+                    if (!isNaN(t)) total = t;
+                    return r.ok ? r.json() : [];
+                })
+                .then(songs => {
+                    if (modalContainer.dataset.station !== station) return 0;
+                    let added = 0;
+                    (Array.isArray(songs) ? songs : []).forEach(song => {
+                        const key = `${song.title}|${song.artist}`.toLowerCase();
+                        if (seen.has(key) || !window.heardCard) return;
+                        seen.add(key);
+                        // credits often repeat each name ("A, A, A, B, B, B"): keep each once
+                        const artist = [...new Set(String(song.artist).split(/\s*,\s*/).filter(Boolean))].join(', ');
+                        const card = window.heardCard({ ...song, artist },
+                            { sub: artist, third: [song.year, song.category].filter(Boolean).join(', '), play: false });
+                        modalSongsList.insertBefore(card, more.isConnected ? more : null);
+                        added++;
+                    });
+                    return added;
                 });
+        }
+
+        let misses = 0;
+        more.addEventListener('click', e => {
+            e.stopPropagation();
+            if (more.classList.contains('loading')) return;
+            more.classList.add('loading'); more.textContent = 'Loading…';
+            fetchSongs(20)
+                .then(added => {
+                    misses = added ? 0 : misses + 1;
+                    // all of them shown, or random picks keep coming back as repeats
+                    if (seen.size >= total || misses >= 2) more.remove();
+                })
+                .catch(() => {})
+                .finally(() => { more.classList.remove('loading'); more.textContent = 'More'; });
+        });
+
+        fetchSongs(12)
+            .then(added => {
+                if (modalContainer.dataset.station !== station || !added) return;
+                if (seen.size < total) modalSongsList.appendChild(more);
                 modalSongs.style.display = 'block';
-                watchMoreFade(modalSongsList);
-                watchMoreFade(modalSimilarList);   // its height can change once songs arrive
             })
             .catch(() => {});   // endpoint missing or offline: just leave the section hidden
     }
@@ -5392,7 +5590,7 @@
             name.textContent = s.name;
             const meta = document.createElement('div');
             meta.className = 'similar-meta';
-            meta.textContent = `${s.pct}% match · ${st.location}`;
+            meta.textContent = `${s.pct}% match`;
             text.append(name, meta);
 
             const infoBtn = document.createElement('p');
@@ -5917,6 +6115,157 @@
         });
 
         renderShelves();
+    })();
+</script>
+
+<script>
+    /* ================= SONGS WE'VE HEARD =================
+       Newest identified songs across every station (/dna/recent), above the
+       station search. Click one for Apple Music or Spotify. */
+    (function heardSongs() {
+        const RECENT_URL = DNA_URL.replace(/\/data$/, '/recent') + '?n=16';
+        const root = document.getElementById('heard');
+        const row = document.getElementById('heard-row');
+        const menu = document.getElementById('heard-menu');
+        if (!root || !row || !menu) return;
+
+        const esc = t => String(t ?? '').replace(/[&<>"']/g, c =>
+            ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+        function when(ts) {
+            const d = new Date(ts);
+            if (isNaN(d)) return '';
+            const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+            if (d.toDateString() === new Date().toDateString()) return time;   // today: just the time
+            const date = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+            return `${date}, ${time}`;
+        }
+
+        function hideMenu() {
+            menu.hidden = true; menu.innerHTML = '';
+            document.querySelectorAll('.heard-item.open').forEach(x => x.classList.remove('open'));
+        }
+
+        function showMenu(item, song, allowPlay = true) {
+            const links = [];
+            if (allowPlay && typeof shelfPlayable === 'function' && shelfPlayable(song.station)) {
+                links.push(`<a data-play="${esc(song.station)}">Play ${esc(song.station)}</a>`);
+            }
+            if (song.apple_music) links.push(`<a href="${esc(song.apple_music)}" target="_blank" rel="noopener">Apple Music</a>`);
+            if (song.spotify) links.push(`<a href="${esc(song.spotify)}" target="_blank" rel="noopener">Spotify</a>`);
+            if (!links.length) return;
+            menu.innerHTML = links.join('');
+            const r = item.getBoundingClientRect();
+            menu.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - 200))}px`;
+            menu.style.top = `${Math.min(r.bottom + 4, window.innerHeight - 140)}px`;
+            menu.hidden = false;
+            item.classList.add('open');
+        }
+
+        document.addEventListener('click', e => {
+            if (!menu.hidden && !menu.contains(e.target) && !e.target.closest('.heard-item')) hideMenu();
+        });
+        menu.addEventListener('click', e => {
+            const a = e.target.closest('a');
+            if (!a) return;
+            if (a.dataset.play) { e.preventDefault(); chooseStation(a.dataset.play); }
+            setTimeout(hideMenu, 0);
+        });
+        row.addEventListener('scroll', hideMenu, { passive: true });
+        // the station modal's song row and the modal itself scroll too
+        window.addEventListener('scroll', hideMenu, { passive: true });
+        ['modal-songs-list', 'modal'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.addEventListener('scroll', hideMenu, { passive: true });
+        });
+
+        /* One song card. opts.third: the third line (default: station logo +
+           "Station, time"); opts.play: offer "Play <station>" in the menu. */
+        function makeItem(song, opts = {}) {
+            const logo = (typeof info !== 'undefined' && info && info[song.station]) ? info[song.station].logo : null;
+            const item = document.createElement('div');
+            item.className = 'heard-item';
+            item.title = `${song.title} by ${song.artist}`;
+            const third = opts.third !== undefined
+                ? (opts.third ? `<div class="heard-meta"><span>${esc(opts.third)}</span></div>` : '')
+                : `<div class="heard-meta">
+                       ${logo ? `<img class="heard-logo" loading="lazy" src="${esc(logo)}" alt="">` : ''}
+                       <span>${esc(song.station)}, ${esc(when(song.ts))}</span>
+                   </div>`;
+            item.innerHTML = `
+                ${song.artwork ? `<img class="heard-cover" loading="lazy" src="${esc(song.artwork)}" alt="">`
+                               : `<div class="heard-cover blank"></div>`}
+                <div class="heard-text">
+                    <div class="heard-song">${esc(song.title)}</div>
+                    <div class="heard-sub">${esc(opts.sub !== undefined ? opts.sub : song.artist)}</div>
+                    ${third}
+                </div>`;
+            const key = (song.ts || '') + song.title + song.artist;
+            item.addEventListener('click', e => {
+                e.stopPropagation();
+                if (!menu.hidden && menu.dataset.for === key) { hideMenu(); return; }
+                hideMenu();
+                menu.dataset.for = key;
+                showMenu(item, song, opts.play !== false);
+            });
+            return item;
+        }
+        window.heardCard = makeItem;
+
+        // "More" at the end of the row: the next, older page of songs
+        let shown = [];          // songs in the row, oldest last
+        let loadedMore = false;  // once you've paged back, the 2-minute refresh leaves the row alone
+        const songKey = x => `${x.title}|${x.artist}`.toLowerCase();
+
+        const moreBtn = document.createElement('div');
+        moreBtn.className = 'heard-item heard-more';
+        moreBtn.textContent = 'More';
+        moreBtn.addEventListener('click', e => {
+            e.stopPropagation();
+            if (moreBtn.classList.contains('loading') || !shown.length) return;
+            moreBtn.classList.add('loading');
+            moreBtn.textContent = 'Loading…';
+            const before = encodeURIComponent(shown[shown.length - 1].ts);
+            fetch(`${RECENT_URL}&before=${before}&cacheBust=${Math.random()}`)
+                .then(r => r.ok ? r.json() : [])
+                .then(songs => {
+                    const have = new Set(shown.map(songKey));
+                    const fresh = (Array.isArray(songs) ? songs : []).filter(x => !have.has(songKey(x)));
+                    fresh.forEach(song => row.insertBefore(makeItem(song), moreBtn));
+                    if (Array.isArray(songs) && songs.length) shown = shown.concat(fresh.length ? fresh : songs.slice(-1));
+                    loadedMore = true;
+                    if (!songs || !songs.length) moreBtn.remove();      // nothing older
+                })
+                .catch(() => {})
+                .finally(() => { moreBtn.classList.remove('loading'); moreBtn.textContent = 'More'; });
+        });
+
+        function render(songs) {
+            row.innerHTML = '';
+            songs.forEach(song => row.appendChild(makeItem(song)));
+            shown = songs.slice();
+            if (songs.length) row.appendChild(moreBtn);
+            root.hidden = songs.length === 0;
+        }
+
+        let lastSig = '';
+        function load() {
+            if (loadedMore) return;
+            fetch(`${RECENT_URL}&cacheBust=${Math.random()}`)
+                .then(r => r.ok ? r.json() : [])
+                .then(songs => {
+                    if (!Array.isArray(songs) || loadedMore) return;
+                    // station logos come from the station data; wait for it once
+                    const haveInfo = typeof info !== 'undefined' && info && Object.keys(info).length;
+                    const sig = songs.map(x => x.ts + x.title).join('|') + (haveInfo ? '+' : '');
+                    if (sig !== lastSig && menu.hidden) { lastSig = sig; render(songs); }
+                })
+                .catch(() => {});
+        }
+
+        load();
+        setTimeout(load, 4000);            // again once station logos have loaded
+        setInterval(load, 120000);         // new songs every couple of minutes
     })();
 </script>
 
