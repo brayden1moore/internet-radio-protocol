@@ -1911,4 +1911,150 @@ def spotify_playlist():
         conn.close()
 
 
+# ---- A taste of One Radio: one daily playlist, the same for everyone ------
+
+TASTE_SIZE = 20
+TASTE_TIERS = ("popular", "middle", "deep")
+_taste_lock = threading.Lock()
+
+
+def _listed_stations():
+    """Station names the site/app list (not hidden, not tuner-only), from the
+    poller's info.json. None if it can't be read (then nothing is filtered)."""
+    import json
+    try:
+        data = json.loads((DB_PATH.parent / "info.json").read_text())
+    except Exception:
+        return None
+    return {k for k, v in data.items()
+            if isinstance(v, dict) and not v.get("hidden") and not v.get("tuner_only")}
+
+
+def _taste_song(conn, station, date, want, rng, max_tries=5):
+    """One song heard on `station`, from the `want` popularity third if it can
+    (else the others), that Apple Music has. Few lookups per station."""
+    rows = conn.execute(
+        "SELECT artist, title, category, acr_release, mb_year, lf_playcount FROM plays"
+        " WHERE station = ? AND matched = 1"
+        "   AND TRIM(COALESCE(title, '')) != '' AND TRIM(COALESCE(artist, '')) != ''",
+        (station,)).fetchall()
+    fix = station_stats.fix_text
+    rows = [r for r in rows
+            if station_stats._primary_artist(fix(r[0])).lower() not in station_stats._NOT_AN_ARTIST]
+    if not rows:
+        return None
+    rows.sort(key=lambda r: -(r[5] or 0))
+    n = len(rows)
+    bands = dict(zip(TASTE_TIERS, (rows[:max(1, n // 3)], rows[n // 3:2 * n // 3], rows[2 * n // 3:])))
+    order = [want] + [t for t in TASTE_TIERS if t != want]
+    tries, seen = 0, set()
+    for tier in order:
+        band = list(bands[tier])
+        rng.shuffle(band)
+        for artist, title, category, acr_release, mb_year, playcount in band:
+            artist, title = fix(artist).strip(), fix(title).strip()
+            key = (artist.lower(), title.lower())
+            if key in seen:
+                continue
+            seen.add(key)
+            tries += 1
+            links = _track_links(conn, artist, title)
+            if links["artwork"] and links["apple_music"]:
+                return {"station": station, "tier": tier, "title": title, "artist": artist,
+                        "year": station_stats._plausible_year(acr_release, mb_year),
+                        "category": category, "playcount": playcount, **links}
+            if tries >= max_tries:
+                return None
+    return None
+
+
+def _build_taste(conn, date):
+    import random
+    import statistics
+    from collections import Counter
+    dna_ = rollups(conn)["dna"]
+    radar, totals, cats = dna_["radar"], dna_["totals"], dna_["categories"]
+    listed = _listed_stations()
+    eligible = sorted(s for s in radar
+                      if (totals.get(s) or 0) >= station_stats.DAILY_MIN_TOTAL
+                      and (listed is None or s in listed))
+    rng = random.Random(f"taste|{date}")
+    rng.shuffle(eligible)
+
+    tracks = []
+    for station in eligible:
+        if len(tracks) >= TASTE_SIZE:
+            break
+        # take turns popular / middle / deep, so the mix spans the range
+        want = TASTE_TIERS[len(tracks) % 3]
+        song = _taste_song(conn, station, date, want, random.Random(f"taste|{date}|{station}"))
+        if song:
+            tracks.append(song)
+    rng.shuffle(tracks)   # stations in no particular order
+
+    # Stats for the playlist itself.
+    ref = sorted(station_stats._play_score(r[0]) for r in conn.execute(
+        "SELECT MAX(lf_playcount) FROM plays WHERE matched = 1"
+        " GROUP BY LOWER(TRIM(artist)), LOWER(TRIM(title))"))
+    for t in tracks:
+        o = station_stats._track_obscurity(ref, station_stats._play_score(t.get("playcount")))
+        t["obscurity"] = round(o) if o is not None else None
+    obsc = [t["obscurity"] for t in tracks if t.get("obscurity") is not None]
+    years = [t["year"] for t in tracks if t.get("year")]
+    counts = Counter(t["category"] for t in tracks if t.get("category"))
+    n_cat = sum(counts.values()) or 1
+    return {
+        "date": date,
+        "title": "A taste of One Radio",
+        "tracks": tracks,
+        "categories": cats,
+        "stats": {
+            "obscurity": round(sum(obsc) / len(obsc)) if obsc else None,
+            "year_median": int(statistics.median(years)) if years else None,
+            "genres": [{"category": c, "pct": round(100 * k / n_cat)} for c, k in counts.most_common()],
+            "radar": [round(100 * counts.get(c, 0) / n_cat, 1) for c in cats],
+        },
+    }
+
+
+@app.route("/dna/taste")
+def dna_taste():
+    """
+    A taste of One Radio: TASTE_SIZE songs from as many different stations,
+    the same for everyone on a given ?date=YYYY-MM-DD. Built once per date
+    (first request; can take a minute while songs are matched on Apple Music)
+    and kept in the `taste` table.
+    Returns date, title, tracks [{station, tier, title, artist, year,
+    category, playcount, obscurity, artwork, apple_music, spotify}],
+    categories, stats {obscurity, year_median, genres [{category, pct}],
+    radar [pct per category]}.
+    """
+    import json
+    date = (request.args.get("date") or "")[:10] or datetime.date.today().isoformat()
+    conn = _conn()
+    try:
+        conn.execute("CREATE TABLE IF NOT EXISTS taste (date TEXT PRIMARY KEY, payload TEXT, ts REAL)")
+        row = conn.execute("SELECT payload FROM taste WHERE date = ?", (date,)).fetchone()
+        if row:
+            payload = json.loads(row[0])
+        else:
+            with _taste_lock:   # one build at a time; others wait and reuse it
+                row = conn.execute("SELECT payload FROM taste WHERE date = ?", (date,)).fetchone()
+                if row:
+                    payload = json.loads(row[0])
+                else:
+                    payload = _build_taste(conn, date)
+                    # keep it only if it came out full enough (lookups can be rate limited)
+                    if len(payload["tracks"]) >= TASTE_SIZE * 3 // 4:
+                        conn.execute("INSERT OR REPLACE INTO taste VALUES (?, ?, ?)",
+                                     (date, json.dumps(payload), _time.time()))
+                        conn.commit()
+    finally:
+        conn.close()
+    resp = jsonify(payload)
+    resp.headers["Access-Control-Allow-Origin"] = "*"
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 ensure_indexes()
