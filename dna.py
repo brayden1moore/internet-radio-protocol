@@ -1072,23 +1072,28 @@ RECENT_TTL = 60
 def dna_recent():
     """
     Songs we've heard lately, newest first, across every station: the site's
-    "Songs we've heard" row. ?n=12 (max 30).
-    Each: title, artist, station, ts (UTC ISO), artwork, apple_music, spotify.
+    "Songs we've heard" row. ?n=12 (max 30). &before=<ts> for the next,
+    older page (the row's "More" button).
+    Each: title, artist, year, category, station, ts (UTC ISO), artwork,
+    apple_music, spotify.
     Only songs with artwork (so every tile has a cover); one row per song.
     Cached for a minute, since every visitor asks for the same thing.
     """
     n = max(1, min(request.args.get("n", 12, type=int), 30))
+    before = (request.args.get("before") or "").strip()   # ts of the last song shown: "load more"
     now = _time.time()
-    if now - _recent_cache["at"] < RECENT_TTL and _recent_cache["n"] >= n:
+    if not before and now - _recent_cache["at"] < RECENT_TTL and _recent_cache["n"] >= n:
         songs = _recent_cache["songs"][:n]
     else:
         conn = _conn()
         try:
             rows = conn.execute(
-                "SELECT ts, station, artist, title FROM plays"
+                "SELECT ts, station, artist, title, category,"
+                "       COALESCE(SUBSTR(acr_release, 1, 4), mb_year) AS year FROM plays"
                 " WHERE matched = 1"
                 "   AND TRIM(COALESCE(artist, '')) != '' AND TRIM(COALESCE(title, '')) != ''"
-                " ORDER BY ts DESC LIMIT ?", (n * 6,)).fetchall()
+                + ("   AND ts < ?" if before else "") +
+                " ORDER BY ts DESC LIMIT ?", ((before,) if before else ()) + (n * 6,)).fetchall()
         finally:
             conn.close()
         fix = station_stats.fix_text
@@ -1101,7 +1106,10 @@ def dna_recent():
             if key in seen or primary(artist).lower() in not_artist:
                 continue
             seen.add(key)
-            picked.append({"title": title, "artist": artist, "station": r["station"], "ts": r["ts"]})
+            year = str(r["year"])[:4] if r["year"] else None
+            picked.append({"title": title, "artist": artist, "station": r["station"], "ts": r["ts"],
+                           "year": int(year) if year and year.isdigit() else None,
+                           "category": r["category"]})
             if len(picked) >= n * 2:
                 break
         songs = []
@@ -1110,7 +1118,8 @@ def dna_recent():
                 songs.append(dict(song, **links))
             if len(songs) >= n:
                 break
-        _recent_cache.update(at=now, n=n, songs=songs)
+        if not before:
+            _recent_cache.update(at=now, n=n, songs=songs)
     resp = jsonify(songs)
     resp.headers["Access-Control-Allow-Origin"] = "*"
     resp.headers["Cache-Control"] = "no-store"
