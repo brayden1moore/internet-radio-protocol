@@ -1064,6 +1064,59 @@ def dna_songs(station):
     return resp
 
 
+_recent_cache = {"at": 0.0, "n": 0, "songs": []}
+RECENT_TTL = 60
+
+
+@app.route("/dna/recent")
+def dna_recent():
+    """
+    Songs we've heard lately, newest first, across every station: the site's
+    "Songs we've heard" row. ?n=12 (max 30).
+    Each: title, artist, station, ts (UTC ISO), artwork, apple_music, spotify.
+    Only songs with artwork (so every tile has a cover); one row per song.
+    Cached for a minute, since every visitor asks for the same thing.
+    """
+    n = max(1, min(request.args.get("n", 12, type=int), 30))
+    now = _time.time()
+    if now - _recent_cache["at"] < RECENT_TTL and _recent_cache["n"] >= n:
+        songs = _recent_cache["songs"][:n]
+    else:
+        conn = _conn()
+        try:
+            rows = conn.execute(
+                "SELECT ts, station, artist, title FROM plays"
+                " WHERE matched = 1"
+                "   AND TRIM(COALESCE(artist, '')) != '' AND TRIM(COALESCE(title, '')) != ''"
+                " ORDER BY ts DESC LIMIT ?", (n * 6,)).fetchall()
+        finally:
+            conn.close()
+        fix = station_stats.fix_text
+        not_artist = getattr(station_stats, "_NOT_AN_ARTIST", set())
+        primary = getattr(station_stats, "_primary_artist", lambda a: a)
+        picked, seen = [], set()
+        for r in rows:
+            artist, title = fix(r["artist"]), fix(r["title"])
+            key = (artist.lower(), title.lower())
+            if key in seen or primary(artist).lower() in not_artist:
+                continue
+            seen.add(key)
+            picked.append({"title": title, "artist": artist, "station": r["station"], "ts": r["ts"]})
+            if len(picked) >= n * 2:
+                break
+        songs = []
+        for song, links in zip(picked, _links_many([(x["artist"], x["title"]) for x in picked])):
+            if links["artwork"]:
+                songs.append(dict(song, **links))
+            if len(songs) >= n:
+                break
+        _recent_cache.update(at=now, n=n, songs=songs)
+    resp = jsonify(songs)
+    resp.headers["Access-Control-Allow-Origin"] = "*"
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 _match_cache = {}   # lowercased username -> (fetched_at, result)
 MATCH_TTL = 3600
 
