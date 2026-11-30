@@ -2072,17 +2072,48 @@ def _near_day(a, b, days=1):
         return False
 
 
-def _spotify_replace(conn, playlist_id, uris):
-    """Swap a playlist's songs for these (PUT replaces up to 100)."""
-    body = {"uris": uris[:100]}
-    r = _spotify(conn, "PUT", f"/playlists/{playlist_id}/items", json=body)
-    if not r.ok:
-        first = f"items {r.status_code}: {r.text[:160]}"
-        r = _spotify(conn, "PUT", f"/playlists/{playlist_id}/tracks", json=body)
+def _spotify_current(conn, playlist_id):
+    """URIs in a playlist now. Spotify is moving playlist "tracks" to
+    "items" (and each entry's "track" to "item"), so read either."""
+    uris = []
+    for path in (f"/playlists/{playlist_id}/items", f"/playlists/{playlist_id}/tracks"):
+        r = _spotify(conn, "GET", path, params={"limit": 100})
         if not r.ok:
-            raise RuntimeError(f"{first}; tracks {r.status_code}: {r.text[:160]}")
-    if len(uris) > 100:
-        _spotify_add(conn, playlist_id, uris[100:])
+            continue
+        for e in r.json().get("items") or []:
+            t = e.get("item") or e.get("track") or {}
+            if t.get("uri"):
+                uris.append(t["uri"])
+        return uris
+    raise RuntimeError(f"couldn't read the playlist ({r.status_code}: {r.text[:160]})")
+
+
+def _spotify_replace(conn, playlist_id, uris):
+    """Swap a playlist's songs for these. One call (PUT) if Spotify allows
+    it, else remove what's there and add the new ones."""
+    body = {"uris": uris[:100]}
+    errs = []
+    for path in (f"/playlists/{playlist_id}/items", f"/playlists/{playlist_id}/tracks"):
+        r = _spotify(conn, "PUT", path, json=body)
+        if r.ok:
+            if len(uris) > 100:
+                _spotify_add(conn, playlist_id, uris[100:])
+            return
+        errs.append(f"PUT {path.rsplit('/', 1)[1]} {r.status_code}")
+
+    old = list(dict.fromkeys(_spotify_current(conn, playlist_id)))
+    if old:
+        removed = False
+        for path, key in ((f"/playlists/{playlist_id}/items", "items"),
+                          (f"/playlists/{playlist_id}/tracks", "tracks")):
+            r = _spotify(conn, "DELETE", path, json={key: [{"uri": u} for u in old]})
+            if r.ok:
+                removed = True
+                break
+            errs.append(f"DELETE {key} {r.status_code}: {r.text[:120]}")
+        if not removed:
+            raise RuntimeError("; ".join(errs))
+    _spotify_add(conn, playlist_id, uris)
 
 
 def _taste_spotify(conn, payload):
