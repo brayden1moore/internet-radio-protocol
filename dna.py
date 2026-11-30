@@ -2080,6 +2080,285 @@ def _taste_spotify(conn, payload):
     return False
 
 
+# ---- Apple Music playlists, made on One Radio's (Brayden's) Apple Music account
+#
+# Same idea as Spotify: the account signs in once at /dna/apple/login?key=...
+# (MusicKit on the web hands back a Music User Token, good for about six
+# months), and the server makes each day's playlist in that library.
+#
+# Apple's API can make a library playlist but can't make it public. If the
+# account's profile shows new playlists, the public link turns up on its own
+# (we look for it every few minutes); otherwise share it in the Music app and
+# paste the link on the same admin page.
+#
+# Credentials live in apple.json next to plays.db (not in git):
+#   {"team_id": "YK4ZD7P3RV", "key_id": "...", "key_file": "/path/AuthKey_XXXX.p8",
+#    "storefront": "us"}
+# The admin key is spotify.json's admin_key.
+
+APPLE_CONFIG = DB_PATH.parent / "apple.json"
+APPLE_API = "https://api.music.apple.com/v1"
+_apple_lock = threading.Lock()
+_apple_dev = {"token": None, "exp": 0}
+_taste_apple_tried = {}   # date -> last time we made / looked for the playlist
+
+
+def _apple_config():
+    import json
+    try:
+        cfg = json.loads(APPLE_CONFIG.read_text())
+    except Exception:
+        return None
+    if not cfg.get("private_key") and cfg.get("key_file"):
+        try:
+            cfg["private_key"] = Path(cfg["key_file"]).read_text()
+        except Exception:
+            return None
+    return cfg if cfg.get("team_id") and cfg.get("key_id") and cfg.get("private_key") else None
+
+
+def _admin_ok(key):
+    cfg = _spotify_config() or {}
+    return bool(cfg.get("admin_key")) and key == cfg["admin_key"]
+
+
+def _apple_developer_token():
+    """ES256 JWT signed with the MusicKit key. Made once, reused ~30 days."""
+    import json
+    import base64
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
+    with _apple_lock:
+        if _apple_dev["token"] and _time.time() < _apple_dev["exp"] - 86400:
+            return _apple_dev["token"]
+        cfg = _apple_config()
+        if not cfg:
+            raise RuntimeError("apple.json missing or incomplete")
+        b64 = lambda b: base64.urlsafe_b64encode(b).rstrip(b"=")
+        now = int(_time.time())
+        exp = now + 30 * 86400
+        head = b64(json.dumps({"alg": "ES256", "kid": cfg["key_id"]}).encode())
+        body = b64(json.dumps({"iss": cfg["team_id"], "iat": now, "exp": exp}).encode())
+        key = serialization.load_pem_private_key(cfg["private_key"].encode(), password=None)
+        der = key.sign(head + b"." + body, ec.ECDSA(hashes.SHA256()))
+        r, s = decode_dss_signature(der)
+        sig = b64(r.to_bytes(32, "big") + s.to_bytes(32, "big"))
+        _apple_dev.update(token=(head + b"." + body + b"." + sig).decode(), exp=exp)
+        return _apple_dev["token"]
+
+
+def _ensure_apple_tables(conn):
+    conn.execute("CREATE TABLE IF NOT EXISTS apple_auth ("
+                 "  id INTEGER PRIMARY KEY CHECK (id = 1), user_token TEXT, ts REAL)")
+    conn.execute("CREATE TABLE IF NOT EXISTS apple_playlists ("
+                 "  date TEXT PRIMARY KEY, playlist_id TEXT, url TEXT, ts REAL)")
+
+
+def _apple(conn, method, path, **kw):
+    """Apple Music API call as the signed-in account."""
+    import requests
+    row = conn.execute("SELECT user_token FROM apple_auth WHERE id = 1").fetchone()
+    if not row or not row[0]:
+        raise RuntimeError("Apple Music not connected (sign in at /dna/apple/login)")
+    return requests.request(method, APPLE_API + path, timeout=15, headers={
+        "Authorization": f"Bearer {_apple_developer_token()}",
+        "Music-User-Token": row[0]}, **kw)
+
+
+def _apple_song_id(url):
+    """Catalog song id from an iTunes trackViewUrl (…/album/x/123?i=456)."""
+    from urllib.parse import urlparse, parse_qs
+    try:
+        q = parse_qs(urlparse(url).query)
+        return q.get("i", [None])[0]
+    except Exception:
+        return None
+
+
+def _apple_public_url(conn, playlist_id):
+    """The playlist's public music.apple.com link, if it's been shared."""
+    for path in (f"/me/library/playlists/{playlist_id}/catalog",
+                 f"/me/library/playlists/{playlist_id}?include=catalog"):
+        r = _apple(conn, "GET", path)
+        if r.status_code == 404:
+            continue
+        if not r.ok:
+            return None
+        data = r.json()
+        items = data.get("data") or []
+        if path.endswith("include=catalog") and items:
+            items = ((items[0].get("relationships") or {}).get("catalog") or {}).get("data") or []
+        for it in items:
+            url = (it.get("attributes") or {}).get("url")
+            if url:
+                return url
+    return None
+
+
+def _taste_apple(conn, payload):
+    """Make the day's playlist on the Apple Music account (once), then look
+    for its public link. Puts `apple_url` in the payload when there is one.
+    True if the payload changed."""
+    date = payload["date"]
+    _ensure_apple_tables(conn)
+    row = conn.execute("SELECT playlist_id, url FROM apple_playlists WHERE date = ?", (date,)).fetchone()
+    if row and row[1]:                      # pasted by hand, or found earlier
+        if payload.get("apple_url") != row[1]:
+            payload["apple_url"] = row[1]
+            return True
+        return False
+    if not _apple_config():
+        return False
+    try:
+        playlist_id = row and row[0]
+        if not playlist_id:
+            # only make playlists for today / yesterday, not any old ?date=
+            if date < (datetime.date.today() - datetime.timedelta(days=1)).isoformat():
+                return False
+            ids = [i for i in (_apple_song_id(t.get("apple_music")) for t in payload.get("tracks", [])) if i]
+            if not ids:
+                return False
+            try:
+                d = datetime.date.fromisoformat(date)
+                name = f"One Radio Daily ({d.strftime('%b')} {d.day}, {d.year})"
+            except Exception:
+                name = "One Radio Daily"
+            r = _apple(conn, "POST", "/me/library/playlists", json={
+                "attributes": {"name": name, "description": _taste_description(payload)},
+                "relationships": {"tracks": {"data": [{"id": i, "type": "songs"} for i in ids]}}})
+            if not r.ok:
+                print(f"taste apple: create {r.status_code} {r.text[:300]}", flush=True)
+                return False
+            playlist_id = (r.json().get("data") or [{}])[0].get("id")
+            if not playlist_id:
+                return False
+            conn.execute("INSERT OR REPLACE INTO apple_playlists VALUES (?, ?, NULL, ?)",
+                         (date, playlist_id, _time.time()))
+            conn.commit()
+        url = _apple_public_url(conn, playlist_id)
+        if url:
+            conn.execute("UPDATE apple_playlists SET url = ? WHERE date = ?", (url, date))
+            conn.commit()
+            payload["apple_url"] = url
+            return True
+    except Exception as e:
+        print(f"taste apple failed: {e}", flush=True)
+    return False
+
+
+APPLE_ADMIN = """<!doctype html><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>One Radio, Apple Music</title>
+<style>body{font:15px/1.45 system-ui,sans-serif;max-width:560px;margin:32px auto;padding:0 16px}
+button{font:inherit;padding:8px 14px}input{font:inherit;width:100%;padding:8px;box-sizing:border-box}
+.muted{color:#777}#msg{margin-top:10px}</style>
+<h2>Apple Music</h2>
+<p class="muted">{{ status }}</p>
+<p><button id="signin">Sign in to Apple Music</button></p>
+<h3>Today's playlist ({{ date }})</h3>
+<p class="muted">{{ playlist }}</p>
+<p>Public link (from Share in the Music app):</p>
+<p><input id="url" placeholder="https://music.apple.com/us/playlist/…" value="{{ url or '' }}"></p>
+<p><button id="save">Save link</button></p>
+<div id="msg"></div>
+<script src="https://js-cdn.music.apple.com/musickit/v3/musickit.js" data-web-components async></script>
+<script>
+const KEY = {{ key|tojson }}, DATE = {{ date|tojson }}, DEV = {{ dev|tojson }};
+const msg = t => document.getElementById('msg').textContent = t;
+const post = (path, body) => fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({key: KEY, ...body})}).then(r => r.text());
+document.getElementById('signin').onclick = async () => {
+    try {
+        if (!window.MusicKit) return msg('MusicKit is still loading, try again in a second.');
+        await MusicKit.configure({developerToken: DEV, app: {name: 'One Radio', build: '1.0'}});
+        const token = await MusicKit.getInstance().authorize();
+        msg(await post('/dna/apple/connect', {token}));
+    } catch (e) { msg('Sign-in failed: ' + e); }
+};
+document.getElementById('save').onclick = async () =>
+    msg(await post('/dna/apple/link', {date: DATE, url: document.getElementById('url').value.trim()}));
+</script>"""
+
+
+@app.route("/dna/apple/login")
+def apple_login():
+    """Admin page: sign in to Apple Music once; paste the day's public link."""
+    if not _admin_ok(request.args.get("key")):
+        return "Not allowed.", 403
+    try:
+        dev = _apple_developer_token()
+    except Exception as e:
+        return f"Apple Music key isn't set up: {e}", 500, {"Content-Type": "text/plain"}
+    date = (request.args.get("date") or "")[:10] or datetime.date.today().isoformat()
+    conn = _conn()
+    try:
+        _ensure_apple_tables(conn)
+        auth = conn.execute("SELECT ts FROM apple_auth WHERE id = 1").fetchone()
+        pl = conn.execute("SELECT playlist_id, url FROM apple_playlists WHERE date = ?", (date,)).fetchone()
+    finally:
+        conn.close()
+    status = (f"Connected {datetime.date.fromtimestamp(auth[0]).isoformat()}. Sign in again about every six months."
+              if auth else "Not connected yet.")
+    playlist = ("Made in your library." if pl and pl[0] else "Not made yet (it's made with the day's playlist).")
+    if pl and pl[1]:
+        playlist += " Public link found."
+    return app.jinja_env.from_string(APPLE_ADMIN).render(
+        status=status, playlist=playlist, date=date, url=pl and pl[1], key=request.args.get("key"), dev=dev)
+
+
+@app.route("/dna/apple/connect", methods=["POST"])
+def apple_connect():
+    body = request.get_json(silent=True) or {}
+    if not _admin_ok(body.get("key")):
+        return "Not allowed.", 403
+    if not body.get("token"):
+        return "No token.", 400
+    conn = _conn()
+    try:
+        _ensure_apple_tables(conn)
+        conn.execute("INSERT OR REPLACE INTO apple_auth VALUES (1, ?, ?)", (body["token"], _time.time()))
+        conn.commit()
+        r = _apple(conn, "GET", "/me/library/playlists?limit=1")
+    finally:
+        conn.close()
+    if not r.ok:
+        return f"Saved, but Apple refused the library check ({r.status_code}): {r.text[:200]}"
+    return "Connected. Daily playlists will be made in this library."
+
+
+@app.route("/dna/apple/link", methods=["POST"])
+def apple_link():
+    """Set (or clear, with an empty url) a day's public Apple Music link."""
+    import json
+    body = request.get_json(silent=True) or {}
+    if not _admin_ok(body.get("key")):
+        return "Not allowed.", 403
+    date, url = (body.get("date") or "")[:10], (body.get("url") or "").strip() or None
+    if not date:
+        return "No date.", 400
+    if url and not url.startswith("https://music.apple.com/"):
+        return "That doesn't look like a music.apple.com link.", 400
+    conn = _conn()
+    try:
+        _ensure_apple_tables(conn)
+        conn.execute("INSERT INTO apple_playlists (date, url, ts) VALUES (?, ?, ?)"
+                     " ON CONFLICT(date) DO UPDATE SET url = excluded.url", (date, url, _time.time()))
+        conn.execute("CREATE TABLE IF NOT EXISTS taste (date TEXT PRIMARY KEY, payload TEXT, ts REAL)")
+        row = conn.execute("SELECT payload FROM taste WHERE date = ?", (date,)).fetchone()
+        if row:
+            payload = json.loads(row[0])
+            if url:
+                payload["apple_url"] = url
+            else:
+                payload.pop("apple_url", None)
+            conn.execute("UPDATE taste SET payload = ? WHERE date = ?", (json.dumps(payload), date))
+        conn.commit()
+    finally:
+        conn.close()
+    return "Saved." if url else "Cleared."
+
+
 @app.route("/dna/taste")
 def dna_taste():
     """
@@ -2092,7 +2371,8 @@ def dna_taste():
     categories, stats {obscurity, year_median, genres [{category, pct}],
     radar [pct per category]}, spotify_url (the day's Spotify playlist on
     One Radio's account, "One Radio Daily (Nov 29, 2026)"; missing if
-    Spotify couldn't be reached, retried every 5 minutes).
+    Spotify couldn't be reached, retried every 5 minutes), apple_url (the
+    same playlist on the Apple Music account, once it has a public link).
     """
     import json
     date = (request.args.get("date") or "")[:10] or datetime.date.today().isoformat()
@@ -2112,6 +2392,8 @@ def dna_taste():
                     # keep it only if it came out full enough (lookups can be rate limited)
                     if len(payload["tracks"]) >= TASTE_SIZE * 3 // 4:
                         _taste_spotify(conn, payload)
+                        _taste_apple_tried[date] = _time.time()
+                        _taste_apple(conn, payload)
                         conn.execute("INSERT OR REPLACE INTO taste VALUES (?, ?, ?)",
                                      (date, json.dumps(payload), _time.time()))
                         conn.commit()
@@ -2120,6 +2402,13 @@ def dna_taste():
             with _taste_lock:
                 _taste_spotify_tried[date] = _time.time()
                 if _taste_spotify(conn, payload):
+                    conn.execute("UPDATE taste SET payload = ? WHERE date = ?", (json.dumps(payload), date))
+                    conn.commit()
+        # Apple Music: make the playlist if it isn't yet, and look for its public link.
+        if row and not payload.get("apple_url") and _time.time() - _taste_apple_tried.get(date, 0) > 300:
+            with _taste_lock:
+                _taste_apple_tried[date] = _time.time()
+                if _taste_apple(conn, payload):
                     conn.execute("UPDATE taste SET payload = ? WHERE date = ?", (json.dumps(payload), date))
                     conn.commit()
     finally:
