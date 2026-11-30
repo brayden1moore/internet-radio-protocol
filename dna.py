@@ -2036,11 +2036,11 @@ _taste_spotify_tried = {}   # date -> last retry time
 
 
 def _taste_description(payload, limit=300):
-    """The app's wording: "20 selections from across One Radio, including
+    """The playlists' wording: "Selections from across One Radio, including
     tracks heard on A, B, C, and D." Every station, Oxford comma. If that's
     over Spotify's 300 characters, as many as fit and "and N more"."""
     names = list(dict.fromkeys(t["station"] for t in payload.get("tracks", [])))
-    head = f"{len(payload.get('tracks', []))} selections from across One Radio, including tracks heard on "
+    head = "Selections from across One Radio, including tracks heard on "
 
     def join(xs):
         if len(xs) == 1:
