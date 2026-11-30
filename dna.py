@@ -2127,7 +2127,12 @@ def _taste_spotify(conn, payload):
     `spotify_url` in the payload. True if it worked."""
     import base64
     date = payload["date"]
-    description = _taste_description(payload)
+    try:
+        d = datetime.date.fromisoformat(date)
+        updated = f"Updated {d.strftime('%b')} {d.day}. "
+    except Exception:
+        updated = ""
+    description = updated + _taste_description(payload, limit=300 - len(updated))
     try:
         with _spotify_make_lock:
             _ensure_spotify_tables(conn)
