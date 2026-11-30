@@ -1055,6 +1055,8 @@ class Stream:
             else:
                 self.stream_link = info['streamLive']
                 self.status = 'Live'
+                
+            self.stream_check()
 
         elif self.name == 'Oroko Radio':
             info = requests.get(self.info_link, timeout=TIMEOUT).json()
@@ -4143,6 +4145,7 @@ def main_loop():
                 'Be like the fox who makes more tracks than necessary, some in the wrong direction.',
                 'Somewhere out there, a song is playing for you.',
                 f"The world's most thoughtfully curated internet radio.",
+                "Put your ear to the ground and hear what's beneath it."
             ]
             status['app_tagline'] = taglines[datetime.fromtimestamp(time.time()).hour % len(taglines)]
 
