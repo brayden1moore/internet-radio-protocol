@@ -2063,6 +2063,15 @@ def _taste_description(payload, limit=300):
 SPOTIFY_DAILY_NAME = "One Radio Daily"
 
 
+def _near_day(a, b, days=1):
+    """Are two YYYY-MM-DD dates within `days` of each other? Listeners ask
+    for their own local date, so around midnight two dates are "today"."""
+    try:
+        return abs((datetime.date.fromisoformat(a) - datetime.date.fromisoformat(b)).days) <= days
+    except Exception:
+        return False
+
+
 def _spotify_replace(conn, playlist_id, uris):
     """Swap a playlist's songs for these (PUT replaces up to 100)."""
     body = {"uris": uris[:100]}
@@ -2088,13 +2097,14 @@ def _taste_spotify(conn, payload):
             _ensure_spotify_tables(conn)
             daily = conn.execute("SELECT playlist_id, url, date FROM spotify_daily WHERE id = 1").fetchone()
             pid, url, on = daily or (None, None, None)
-            if pid and date < (on or ""):
-                return False                       # an older day; the playlist has moved on
             if pid and not _spotify_still_followed(conn, pid):
-                pid = url = None                   # deleted on Spotify: make a new one
-            if pid and on == date:
-                payload["spotify_url"] = url
-                return True
+                pid = url = on = None              # deleted on Spotify: make a new one
+            if pid and date <= (on or ""):
+                # already on this day (or a newer one, for someone a timezone behind)
+                if on == date or _near_day(date, on):
+                    payload["spotify_url"] = url
+                    return True
+                return False
 
             uris = []
             for t in payload.get("tracks", []):
@@ -2358,7 +2368,7 @@ def _taste_apple(conn, payload):
             url = _apple_public_url(conn, pid)
         conn.execute("INSERT OR REPLACE INTO apple_daily VALUES (1, ?, ?, ?, ?)", (pid, url, on, _time.time()))
         conn.commit()
-        if url and on == date and payload.get("apple_url") != url:
+        if url and (on == date or _near_day(date, on)) and payload.get("apple_url") != url:
             payload["apple_url"] = url
             return True
     except Exception as e:
