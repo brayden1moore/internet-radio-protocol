@@ -2318,12 +2318,13 @@ def _apple_create(conn, name, description, ids):
 
 def _taste_apple(conn, payload):
     """Keep ONE playlist, "One Radio Daily", on the Apple Music account and
-    swap in each day's songs, so it only has to be made public once (Show in
-    My Profile and in Search) and its link never changes. Puts `apple_url` in
-    the payload when there's a public link. True if the payload changed.
+    ADD each new day's songs to the end of it. (Apple's API can add songs but
+    not remove them, so trimming the old ones is done by hand in Music.) It
+    only has to be made public once (Show in My Profile and in Search), and
+    its link never changes. Puts `apple_url` in the payload when there's a
+    public link. True if the payload changed.
 
-    A link pasted on the admin page for a date wins. If Apple won't let us
-    replace the songs, we fall back to a new playlist per day."""
+    A link pasted on the admin page for a date wins."""
     date = payload["date"]
     _ensure_apple_tables(conn)
     manual = conn.execute("SELECT playlist_id, url FROM apple_playlists WHERE date = ?", (date,)).fetchone()
@@ -2341,31 +2342,23 @@ def _taste_apple(conn, payload):
         ids = [i for i in (_apple_song_id(t.get("apple_music")) for t in payload.get("tracks", [])) if i]
         if not ids:
             return False
-        description = _taste_description(payload)
         daily = conn.execute("SELECT playlist_id, url, date FROM apple_daily WHERE id = 1").fetchone()
         pid, url, on = (daily or (None, None, None))
         if pid and not _apple_exists(conn, pid):
             pid = url = on = None                  # deleted in Music: make a new one below
 
-        if not pid and manual and manual[0] and _apple_exists(conn, manual[0]):
-            # adopt the dated playlist already made today, under the plain name
-            pid, on = manual[0], date
-            _apple_try(conn, "PATCH", f"/me/library/playlists/{pid}",
-                       json={"attributes": {"name": APPLE_DAILY_NAME, "description": description}})
         if pid and (on or "") < date:
-            r = _apple_try(conn, "PUT", f"/me/library/playlists/{pid}/tracks",
-                           json={"data": [{"id": i, "type": "songs"} for i in ids]})
+            r = _apple(conn, "POST", f"/me/library/playlists/{pid}/tracks",
+                       json={"data": [{"id": i, "type": "songs"} for i in ids]})
             if r.status_code == 404:
-                pid = url = None          # deleted: make a new one below
+                pid = url = on = None              # deleted: make a new one below
             elif not r.ok:
-                print(f"taste apple: replace songs {r.status_code} {r.text[:300]}", flush=True)
-                return _taste_apple_dated(conn, payload, ids, description)
+                print(f"taste apple: add songs {r.status_code} {r.text[:300]}", flush=True)
+                return False
             else:
                 on = date
-                _apple_try(conn, "PATCH", f"/me/library/playlists/{pid}",
-                           json={"attributes": {"description": description}})
         if not pid:
-            pid, url, on = _apple_create(conn, APPLE_DAILY_NAME, description, ids), None, date
+            pid, url, on = _apple_create(conn, APPLE_DAILY_NAME, _taste_description(payload), ids), None, date
             if not pid:
                 return False
         if not url:
@@ -2462,7 +2455,8 @@ def apple_login():
     status = (f"Connected {datetime.date.fromtimestamp(auth[0]).isoformat()}. Sign in again about every six months."
               if auth else "Not connected yet.")
     if daily and daily[0]:
-        playlist = f"“{APPLE_DAILY_NAME}” in your library has the songs for {daily[2]}."
+        playlist = (f"“{APPLE_DAILY_NAME}” in your library has songs through {daily[2]}"
+                    " (new days are added at the end; remove the old ones in Music).")
         playlist += (" Public link found." if daily[1] else
                      " Not public yet: in Music, turn on Show in My Profile and in Search for it (once).")
     elif pl and pl[0]:
