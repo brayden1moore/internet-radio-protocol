@@ -2241,9 +2241,10 @@ def _apple(conn, method, path, host=APPLE_API, **kw):
     row = conn.execute("SELECT user_token FROM apple_auth WHERE id = 1").fetchone()
     if not row or not row[0]:
         raise RuntimeError("Apple Music not connected (sign in at /dna/apple/login)")
-    return requests.request(method, host + path, timeout=15, headers={
-        "Authorization": f"Bearer {_apple_developer_token()}",
-        "Music-User-Token": row[0], "Origin": "https://music.apple.com"}, **kw)
+    headers = {"Authorization": f"Bearer {_apple_developer_token()}", "Music-User-Token": row[0]}
+    if host != APPLE_API:
+        headers["Origin"] = "https://music.apple.com"
+    return requests.request(method, host + path, timeout=15, headers=headers, **kw)
 
 
 def _apple_song_id(url):
@@ -2277,6 +2278,10 @@ def _apple_public_url(conn, playlist_id):
 
 
 APPLE_DAILY_NAME = "One Radio Daily"
+# Off: Apple won't let the server touch a playlist once it's been made public
+# or edited in Music (every call on it is 401), so a daily playlist can't be
+# kept up to date. Links pasted on the admin page for a date still show.
+APPLE_DAILY_ENABLED = False
 APPLE_AMP = "https://amp-api.music.apple.com/v1"   # what music.apple.com itself uses
 
 
@@ -2333,7 +2338,7 @@ def _taste_apple(conn, payload):
             payload["apple_url"] = manual[1]
             return True
         return False
-    if not _apple_config():
+    if not APPLE_DAILY_ENABLED or not _apple_config():
         return False
     # only today / yesterday move the playlist, not any old ?date=
     if date < (datetime.date.today() - datetime.timedelta(days=1)).isoformat():
