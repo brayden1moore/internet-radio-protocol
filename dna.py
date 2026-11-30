@@ -1795,6 +1795,10 @@ def _spotify_still_followed(conn, playlist_id):
     Spotify only unfollows it, and the old link still opens it, so ask.
     When Spotify can't say, assume yes rather than make duplicates."""
     try:
+        # A playlist deleted for good answers 404 here.
+        r = _spotify(conn, "GET", f"/playlists/{playlist_id}", params={"fields": "id"})
+        if r.status_code == 404:
+            return False
         me = conn.execute("SELECT user_id FROM spotify_auth WHERE id = 1").fetchone()
         r = _spotify(conn, "GET", f"/playlists/{playlist_id}/followers/contains",
                      params={"ids": me[0]} if me and me[0] else None)
@@ -1812,7 +1816,8 @@ def _spotify_cleanup(conn):
     """Take playlists older than SPOTIFY_KEEP_DAYS off One Radio's profile.
     (Spotify can't delete a playlist; unfollowing hides it. Anyone who saved
     it keeps it.)"""
-    old = conn.execute("SELECT key, playlist_id FROM spotify_playlists WHERE removed = 0 AND ts < ?",
+    old = conn.execute("SELECT key, playlist_id FROM spotify_playlists WHERE removed = 0 AND ts < ?"
+                       " AND playlist_id NOT IN (SELECT playlist_id FROM spotify_daily WHERE playlist_id IS NOT NULL)",
                        (_time.time() - SPOTIFY_KEEP_DAYS * 86400,)).fetchall()
     for key, pid in old:
         try:
