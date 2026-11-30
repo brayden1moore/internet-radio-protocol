@@ -1626,13 +1626,14 @@ class Stream:
             self.now_playing_artist = extract_value(info, ['current','metadata','artist_name'])
 
         elif self.name == 'DIA! Radio':
-            now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+            now_dt = datetime.now(timezone.utc)
+            now = now_dt.strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
             params = {
                 "where[and][0][scheduledAt][less_than_equal]": now,
                 "where[and][1][scheduledEnd][greater_than]": now,
                 "where[and][2][scheduledAt][exists]": "true",
-                "sort": "scheduledAt",
-                "limit": "1",
+                "sort": "-scheduledAt",
+                "limit": "10",
                 "depth": "1",
             }
 
@@ -1647,23 +1648,42 @@ class Stream:
                 self.info_link,
                 params=params,
                 headers=headers,
+                timeout=TIMEOUT,
             ).json()
 
-            if len(info['docs']) == 1:
-                self.status = 'Live'
-            else:
-                self.status = 'Re-Run'
+            # Don't trust the API's filter/sort: re-check every doc ourselves.
+            # Only a real (non-placeholder) episode whose slot contains now and
+            # is a plausible show length (<= 6h) counts as on air; newest wins.
+            def _ts(v):
+                try:
+                    return datetime.fromisoformat(str(v).replace('Z', '+00:00'))
+                except Exception:
+                    return None
+            on_air = []
+            for d in (info.get('docs') or []):
+                st, en = _ts(d.get('scheduledAt')), _ts(d.get('scheduledEnd'))
+                if not st or not en or not (st <= now_dt < en):
+                    continue
+                if (en - st).total_seconds() > 6 * 3600:
+                    continue
+                if d.get('isPlaceholder') or d.get('publishedStatus') == 'draft':
+                    continue
+                on_air.append((st, d))
+            on_air.sort(key=lambda x: x[0], reverse=True)
+            doc = {'docs': [on_air[0][1]]} if on_air else {'docs': []}
 
-            self.now_playing = extract_value(info, ['docs',0,'title'])
-            self.now_playing_description_long  = extract_value(info, ['docs',0,'description'])
-            self.now_playing_description  = extract_value(info, ['docs',0,'description'], rule='shorten')
-            self.genres = extract_value(info, ['docs',0,'genres'], rule='list_genres', sub_location=['name'])
-            self.show_logo = extract_value(info, ['docs',0,'cover','url'])
-            if 'cosmic channeling' in self.now_playing.lower():
-                self.show_logo = None
+            self.status = 'Live' if on_air else 'Re-Run'
+            self.now_playing = extract_value(doc, ['docs',0,'title'])
+            self.now_playing_description_long  = extract_value(doc, ['docs',0,'description'])
+            self.now_playing_description  = extract_value(doc, ['docs',0,'description'], rule='shorten')
+            self.genres = extract_value(doc, ['docs',0,'genres'], rule='list_genres', sub_location=['name'])
+            self.show_logo = extract_value(doc, ['docs',0,'cover','url'])
 
             if self.now_playing == None:
                 self.now_playing = 'DIA! Archives'
+                self.show_logo = None
+            elif 'cosmic channeling' in self.now_playing.lower():
+                self.show_logo = None
 
         elif self.name == 'LACE Radio':
             info = requests.get(self.info_link, timeout=TIMEOUT).json()
