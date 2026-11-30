@@ -1591,6 +1591,9 @@ def _ensure_spotify_tables(conn):
                  "  PRIMARY KEY (artist, title))")
     conn.execute("CREATE TABLE IF NOT EXISTS spotify_playlists ("
                  "  key TEXT PRIMARY KEY, playlist_id TEXT, url TEXT, ts REAL, removed INTEGER DEFAULT 0)")
+    # the one daily playlist that gets each day's songs (never cleaned up)
+    conn.execute("CREATE TABLE IF NOT EXISTS spotify_daily ("
+                 "  id INTEGER PRIMARY KEY CHECK (id = 1), playlist_id TEXT, url TEXT, date TEXT, ts REAL)")
 
 
 def _spotify_state(cfg, ts=None, nonce=None):
@@ -2057,27 +2060,91 @@ def _taste_description(payload, limit=300):
     return text
 
 
+SPOTIFY_DAILY_NAME = "One Radio Daily"
+
+
+def _spotify_replace(conn, playlist_id, uris):
+    """Swap a playlist's songs for these (PUT replaces up to 100)."""
+    body = {"uris": uris[:100]}
+    r = _spotify(conn, "PUT", f"/playlists/{playlist_id}/items", json=body)
+    if not r.ok:
+        first = f"items {r.status_code}: {r.text[:160]}"
+        r = _spotify(conn, "PUT", f"/playlists/{playlist_id}/tracks", json=body)
+        if not r.ok:
+            raise RuntimeError(f"{first}; tracks {r.status_code}: {r.text[:160]}")
+    if len(uris) > 100:
+        _spotify_add(conn, playlist_id, uris[100:])
+
+
 def _taste_spotify(conn, payload):
-    """Make the day's Spotify playlist on One Radio's account and put its
-    link in the payload (`spotify_url`). True if it worked."""
+    """Keep ONE playlist, "One Radio Daily", on One Radio's Spotify account
+    and swap in each day's songs, so its link never changes. Puts
+    `spotify_url` in the payload. True if it worked."""
+    import base64
+    date = payload["date"]
+    description = _taste_description(payload)
     try:
-        d = datetime.date.fromisoformat(payload["date"])
-        name = f"One Radio Daily ({d.strftime('%b')} {d.day}, {d.year})"
-    except Exception:
-        name = "One Radio Daily"
-    stations = [{"name": t["station"], "tracks": [{"artist": t["artist"], "title": t["title"]}]}
-                for t in payload.get("tracks", [])]
-    try:
-        out, status = _spotify_make(conn, payload["date"], name, stations,
-                                    description=_taste_description(payload))
+        with _spotify_make_lock:
+            _ensure_spotify_tables(conn)
+            daily = conn.execute("SELECT playlist_id, url, date FROM spotify_daily WHERE id = 1").fetchone()
+            pid, url, on = daily or (None, None, None)
+            if pid and date < (on or ""):
+                return False                       # an older day; the playlist has moved on
+            if pid and not _spotify_still_followed(conn, pid):
+                pid = url = None                   # deleted on Spotify: make a new one
+            if pid and on == date:
+                payload["spotify_url"] = url
+                return True
+
+            uris = []
+            for t in payload.get("tracks", []):
+                uri, _ = _spotify_match(conn, t.get("artist", ""), t.get("title", ""))
+                if uri and uri not in uris:
+                    uris.append(uri)
+            if not uris:
+                print("taste spotify: none of the day's tracks are on Spotify", flush=True)
+                return False
+
+            if pid:
+                _spotify_replace(conn, pid, uris)
+                r = _spotify(conn, "PUT", f"/playlists/{pid}",
+                             json={"name": SPOTIFY_DAILY_NAME, "description": description[:300]})
+                if not r.ok:
+                    print(f"taste spotify: description {r.status_code} {r.text[:160]}", flush=True)
+            else:
+                r = _spotify(conn, "POST", "/me/playlists",
+                             json={"name": SPOTIFY_DAILY_NAME, "description": description[:300], "public": True})
+                if not r.ok:
+                    print(f"taste spotify: create {r.status_code} {r.text[:160]}", flush=True)
+                    return False
+                pl = r.json()
+                pid = pl["id"]
+                url = (pl.get("external_urls") or {}).get("spotify") or f"https://open.spotify.com/playlist/{pid}"
+                try:
+                    _spotify_add(conn, pid, uris)
+                except RuntimeError as e:
+                    print(f"taste spotify: add failed: {e}", flush=True)
+                    _spotify(conn, "DELETE", f"/playlists/{pid}/followers")
+                    return False
+                if SPOTIFY_COVER.exists():
+                    try:
+                        _spotify(conn, "PUT", f"/playlists/{pid}/images",
+                                 data=base64.b64encode(SPOTIFY_COVER.read_bytes()),
+                                 headers={"Content-Type": "image/jpeg"})
+                    except Exception:
+                        pass
+            conn.execute("INSERT OR REPLACE INTO spotify_daily VALUES (1, ?, ?, ?, ?)",
+                         (pid, url, date, _time.time()))
+            conn.commit()
+            try:
+                _spotify_cleanup(conn)             # old dated playlists come off the profile
+            except Exception:
+                pass
+            payload["spotify_url"] = url
+            return True
     except Exception as e:
         print(f"taste spotify failed: {e}", flush=True)
         return False
-    if status == 200 and out.get("url"):
-        payload["spotify_url"] = out["url"]
-        return True
-    print(f"taste spotify: {status} {out}", flush=True)
-    return False
 
 
 # ---- Apple Music playlists, made on One Radio's (Brayden's) Apple Music account
@@ -2153,17 +2220,20 @@ def _ensure_apple_tables(conn):
                  "  id INTEGER PRIMARY KEY CHECK (id = 1), user_token TEXT, ts REAL)")
     conn.execute("CREATE TABLE IF NOT EXISTS apple_playlists ("
                  "  date TEXT PRIMARY KEY, playlist_id TEXT, url TEXT, ts REAL)")
+    # the one playlist that gets today's songs each day
+    conn.execute("CREATE TABLE IF NOT EXISTS apple_daily ("
+                 "  id INTEGER PRIMARY KEY CHECK (id = 1), playlist_id TEXT, url TEXT, date TEXT, ts REAL)")
 
 
-def _apple(conn, method, path, **kw):
+def _apple(conn, method, path, host=APPLE_API, **kw):
     """Apple Music API call as the signed-in account."""
     import requests
     row = conn.execute("SELECT user_token FROM apple_auth WHERE id = 1").fetchone()
     if not row or not row[0]:
         raise RuntimeError("Apple Music not connected (sign in at /dna/apple/login)")
-    return requests.request(method, APPLE_API + path, timeout=15, headers={
+    return requests.request(method, host + path, timeout=15, headers={
         "Authorization": f"Bearer {_apple_developer_token()}",
-        "Music-User-Token": row[0]}, **kw)
+        "Music-User-Token": row[0], "Origin": "https://music.apple.com"}, **kw)
 
 
 def _apple_song_id(url):
@@ -2196,54 +2266,113 @@ def _apple_public_url(conn, playlist_id):
     return None
 
 
+APPLE_DAILY_NAME = "One Radio Daily"
+APPLE_AMP = "https://amp-api.music.apple.com/v1"   # what music.apple.com itself uses
+
+
+def _apple_try(conn, method, path, **kw):
+    """Edits the public API doesn't document (replacing songs, renaming):
+    try it there, then on the host the Music web player uses."""
+    r = _apple(conn, method, path, **kw)
+    if r.ok or r.status_code == 404:
+        return r
+    r2 = _apple(conn, method, path, host=APPLE_AMP, **kw)
+    return r2 if r2.ok or r2.status_code == 404 else r
+
+
+def _apple_create(conn, name, description, ids):
+    r = _apple(conn, "POST", "/me/library/playlists", json={
+        "attributes": {"name": name, "description": description},
+        "relationships": {"tracks": {"data": [{"id": i, "type": "songs"} for i in ids]}}})
+    if not r.ok:
+        raise RuntimeError(f"create {r.status_code} {r.text[:300]}")
+    return (r.json().get("data") or [{}])[0].get("id")
+
+
 def _taste_apple(conn, payload):
-    """Make the day's playlist on the Apple Music account (once), then look
-    for its public link. Puts `apple_url` in the payload when there is one.
-    True if the payload changed."""
+    """Keep ONE playlist, "One Radio Daily", on the Apple Music account and
+    swap in each day's songs, so it only has to be made public once (Show in
+    My Profile and in Search) and its link never changes. Puts `apple_url` in
+    the payload when there's a public link. True if the payload changed.
+
+    A link pasted on the admin page for a date wins. If Apple won't let us
+    replace the songs, we fall back to a new playlist per day."""
     date = payload["date"]
     _ensure_apple_tables(conn)
-    row = conn.execute("SELECT playlist_id, url FROM apple_playlists WHERE date = ?", (date,)).fetchone()
-    if row and row[1]:                      # pasted by hand, or found earlier
-        if payload.get("apple_url") != row[1]:
-            payload["apple_url"] = row[1]
+    manual = conn.execute("SELECT playlist_id, url FROM apple_playlists WHERE date = ?", (date,)).fetchone()
+    if manual and manual[1]:
+        if payload.get("apple_url") != manual[1]:
+            payload["apple_url"] = manual[1]
             return True
         return False
     if not _apple_config():
         return False
+    # only today / yesterday move the playlist, not any old ?date=
+    if date < (datetime.date.today() - datetime.timedelta(days=1)).isoformat():
+        return False
     try:
-        playlist_id = row and row[0]
-        if not playlist_id:
-            # only make playlists for today / yesterday, not any old ?date=
-            if date < (datetime.date.today() - datetime.timedelta(days=1)).isoformat():
+        ids = [i for i in (_apple_song_id(t.get("apple_music")) for t in payload.get("tracks", [])) if i]
+        if not ids:
+            return False
+        description = _taste_description(payload)
+        daily = conn.execute("SELECT playlist_id, url, date FROM apple_daily WHERE id = 1").fetchone()
+        pid, url, on = (daily or (None, None, None))
+
+        if not pid and manual and manual[0]:
+            # adopt the dated playlist already made today, under the plain name
+            pid, on = manual[0], date
+            _apple_try(conn, "PATCH", f"/me/library/playlists/{pid}",
+                       json={"attributes": {"name": APPLE_DAILY_NAME, "description": description}})
+        if pid and (on or "") < date:
+            r = _apple_try(conn, "PUT", f"/me/library/playlists/{pid}/tracks",
+                           json={"data": [{"id": i, "type": "songs"} for i in ids]})
+            if r.status_code == 404:
+                pid = url = None          # deleted: make a new one below
+            elif not r.ok:
+                print(f"taste apple: replace songs {r.status_code} {r.text[:300]}", flush=True)
+                return _taste_apple_dated(conn, payload, ids, description)
+            else:
+                on = date
+                _apple_try(conn, "PATCH", f"/me/library/playlists/{pid}",
+                           json={"attributes": {"description": description}})
+        if not pid:
+            pid, url, on = _apple_create(conn, APPLE_DAILY_NAME, description, ids), None, date
+            if not pid:
                 return False
-            ids = [i for i in (_apple_song_id(t.get("apple_music")) for t in payload.get("tracks", [])) if i]
-            if not ids:
-                return False
-            try:
-                d = datetime.date.fromisoformat(date)
-                name = f"One Radio Daily ({d.strftime('%b')} {d.day}, {d.year})"
-            except Exception:
-                name = "One Radio Daily"
-            r = _apple(conn, "POST", "/me/library/playlists", json={
-                "attributes": {"name": name, "description": _taste_description(payload)},
-                "relationships": {"tracks": {"data": [{"id": i, "type": "songs"} for i in ids]}}})
-            if not r.ok:
-                print(f"taste apple: create {r.status_code} {r.text[:300]}", flush=True)
-                return False
-            playlist_id = (r.json().get("data") or [{}])[0].get("id")
-            if not playlist_id:
-                return False
-            conn.execute("INSERT OR REPLACE INTO apple_playlists VALUES (?, ?, NULL, ?)",
-                         (date, playlist_id, _time.time()))
-            conn.commit()
-        url = _apple_public_url(conn, playlist_id)
-        if url:
-            conn.execute("UPDATE apple_playlists SET url = ? WHERE date = ?", (url, date))
-            conn.commit()
+        if not url:
+            url = _apple_public_url(conn, pid)
+        conn.execute("INSERT OR REPLACE INTO apple_daily VALUES (1, ?, ?, ?, ?)", (pid, url, on, _time.time()))
+        conn.commit()
+        if url and on == date and payload.get("apple_url") != url:
             payload["apple_url"] = url
             return True
     except Exception as e:
         print(f"taste apple failed: {e}", flush=True)
+    return False
+
+
+def _taste_apple_dated(conn, payload, ids, description):
+    """Fallback: a new playlist per day, "One Radio Daily (Nov 29, 2026)"."""
+    date = payload["date"]
+    row = conn.execute("SELECT playlist_id FROM apple_playlists WHERE date = ?", (date,)).fetchone()
+    pid = row and row[0]
+    if not pid:
+        try:
+            d = datetime.date.fromisoformat(date)
+            name = f"{APPLE_DAILY_NAME} ({d.strftime('%b')} {d.day}, {d.year})"
+        except Exception:
+            name = APPLE_DAILY_NAME
+        pid = _apple_create(conn, name, description, ids)
+        if not pid:
+            return False
+        conn.execute("INSERT OR REPLACE INTO apple_playlists VALUES (?, ?, NULL, ?)", (date, pid, _time.time()))
+        conn.commit()
+    url = _apple_public_url(conn, pid)
+    if url:
+        conn.execute("UPDATE apple_playlists SET url = ? WHERE date = ?", (url, date))
+        conn.commit()
+        payload["apple_url"] = url
+        return True
     return False
 
 
@@ -2296,13 +2425,19 @@ def apple_login():
         _ensure_apple_tables(conn)
         auth = conn.execute("SELECT ts FROM apple_auth WHERE id = 1").fetchone()
         pl = conn.execute("SELECT playlist_id, url FROM apple_playlists WHERE date = ?", (date,)).fetchone()
+        daily = conn.execute("SELECT playlist_id, url, date FROM apple_daily WHERE id = 1").fetchone()
     finally:
         conn.close()
     status = (f"Connected {datetime.date.fromtimestamp(auth[0]).isoformat()}. Sign in again about every six months."
               if auth else "Not connected yet.")
-    playlist = ("Made in your library." if pl and pl[0] else "Not made yet (it's made with the day's playlist).")
-    if pl and pl[1]:
-        playlist += " Public link found."
+    if daily and daily[0]:
+        playlist = f"“{APPLE_DAILY_NAME}” in your library has the songs for {daily[2]}."
+        playlist += (" Public link found." if daily[1] else
+                     " Not public yet: in Music, turn on Show in My Profile and in Search for it (once).")
+    elif pl and pl[0]:
+        playlist = "Made in your library." + (" Public link found." if pl[1] else "")
+    else:
+        playlist = "Not made yet (it's made with the day's playlist)."
     return app.jinja_env.from_string(APPLE_ADMIN).render(
         status=status, playlist=playlist, date=date, url=pl and pl[1], key=request.args.get("key"), dev=dev)
 
