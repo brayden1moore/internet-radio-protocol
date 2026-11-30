@@ -1821,28 +1821,25 @@ def _spotify_cleanup(conn):
     conn.commit()
 
 
-@app.route("/dna/playlist/spotify", methods=["POST"])
-def spotify_playlist():
+def _spotify_make(conn, date, name, stations, intro=None, description=None):
     """
-    Today's recs as a Spotify playlist on One Radio's account.
-    Body: {"date": "YYYY-MM-DD", "name": "One Radio Recs · Nov 2",
-           "stations": [{"name": "SWU", "tracks": [{"artist", "title"}, ...]}, ...]}
-    -> {"url", "count"}. The same recs on the same day reuse one playlist.
+    Build (or reuse) a Spotify playlist on One Radio's account.
+    stations: [{"name": str, "tracks": [{"artist", "title"}, ...]}, ...]
+    intro: optional first sentence of the description.
+    description: use exactly this description instead (cut to 300 characters).
+    Returns (dict, http_status): {"url", "count"} / {"url", "reused": True} / {"error"}.
+    The same songs on the same date reuse one playlist (unless it's been
+    deleted from One Radio's account, then a fresh one is made).
     """
     import hashlib
     import json
     import base64
-    body = request.get_json(silent=True) or {}
-    stations = [s for s in (body.get("stations") or []) if s.get("name") and s.get("tracks")]
+    stations = [s for s in (stations or []) if s.get("name") and s.get("tracks")]
     if not stations:
-        return jsonify({"error": "no tracks"}), 400
-    date = str(body.get("date") or datetime.date.today().isoformat())[:10]
-    name = str(body.get("name") or "One Radio Recs")[:100]
+        return {"error": "no tracks"}, 400
     key = hashlib.sha1(json.dumps([date, [[s["name"], [[t.get("artist", ""), t.get("title", "")]
                                                          for t in s["tracks"]]] for s in stations]],
                                   sort_keys=True).encode()).hexdigest()
-
-    conn = _conn()
     try:
         with _spotify_make_lock:
             _ensure_spotify_tables(conn)
@@ -1850,7 +1847,7 @@ def spotify_playlist():
                                (key,)).fetchone()
             if row:
                 if _spotify_still_followed(conn, row[1]):
-                    return jsonify({"url": row[0], "reused": True})
+                    return {"url": row[0], "reused": True}, 200
                 # Deleted from One Radio's account (Spotify's "delete" is an
                 # unfollow): build a fresh one below.
                 conn.execute("UPDATE spotify_playlists SET removed = 1 WHERE key = ?", (key,))
@@ -1868,18 +1865,19 @@ def spotify_playlist():
                     lines.append(f'{s["name"]}, from "{mine[0]}" to "{mine[-1]}"' if len(mine) > 1
                                  else f'{s["name"]}, "{mine[0]}"')
             if not uris:
-                return jsonify({"error": "none of today's tracks are on Spotify"}), 404
+                return {"error": "none of today's tracks are on Spotify"}, 404
 
             # Spotify descriptions are one line (no line breaks), max 300 characters.
-            desc = "Featuring tracks heard on " + "; ".join(lines) + ". From One Radio."
+            lead = (intro + " ") if intro else ""
+            desc = lead + "Featuring tracks heard on " + "; ".join(lines) + ". From One Radio."
             if len(desc) > 300:
-                desc = "Featuring tracks heard on " + ", ".join(s["name"] for s in stations) + ". From One Radio."
-            desc = desc[:300]
+                desc = lead + "Featuring tracks heard on " + ", ".join(s["name"] for s in stations) + "."
+            desc = (description or desc)[:300]
 
             r = _spotify(conn, "POST", "/me/playlists",
-                         json={"name": name, "description": desc, "public": True})
+                         json={"name": name[:100], "description": desc, "public": True})
             if not r.ok:
-                return jsonify({"error": f"Spotify wouldn't create the playlist ({r.status_code})"}), 502
+                return {"error": f"Spotify wouldn't create the playlist ({r.status_code})"}, 502
             pl = r.json()
             try:
                 _spotify_add(conn, pl["id"], uris)
@@ -1887,7 +1885,7 @@ def spotify_playlist():
                 # Don't leave (or hand out) an empty playlist.
                 print(f"spotify add failed: {e}", flush=True)
                 _spotify(conn, "DELETE", f"/playlists/{pl['id']}/followers")
-                return jsonify({"error": f"Spotify wouldn't add the songs ({e})"}), 502
+                return {"error": f"Spotify wouldn't add the songs ({e})"}, 502
             if SPOTIFY_COVER.exists():
                 try:
                     _spotify(conn, "PUT", f"/playlists/{pl['id']}/images",
@@ -1904,11 +1902,28 @@ def spotify_playlist():
                 _spotify_cleanup(conn)
             except Exception:
                 pass
-            return jsonify({"url": url, "count": len(uris)})
-    except RuntimeError as e:
-        return jsonify({"error": str(e)}), 503
+            return {"url": url, "count": len(uris)}, 200
+    except RuntimeError as e:       # not connected
+        return {"error": str(e)}, 503
+
+
+@app.route("/dna/playlist/spotify", methods=["POST"])
+def spotify_playlist():
+    """
+    A Spotify playlist on One Radio's account for songs the app sends.
+    Body: {"date": "YYYY-MM-DD", "name": "...",
+           "stations": [{"name": "SWU", "tracks": [{"artist", "title"}, ...]}, ...]}
+    -> {"url", "count"}. (The daily playlist's link now comes with /dna/taste.)
+    """
+    body = request.get_json(silent=True) or {}
+    date = str(body.get("date") or datetime.date.today().isoformat())[:10]
+    name = str(body.get("name") or "One Radio Recs")
+    conn = _conn()
+    try:
+        out, status = _spotify_make(conn, date, name, body.get("stations"))
     finally:
         conn.close()
+    return jsonify(out), status
 
 
 # ---- A taste of One Radio: one daily playlist, the same for everyone ------
@@ -2017,6 +2032,54 @@ def _build_taste(conn, date):
     }
 
 
+_taste_spotify_tried = {}   # date -> last retry time
+
+
+def _taste_description(payload, limit=300):
+    """The app's wording: "20 selections from across One Radio, including
+    tracks heard on A, B, C, and D." Every station, Oxford comma. If that's
+    over Spotify's 300 characters, as many as fit and "and N more"."""
+    names = list(dict.fromkeys(t["station"] for t in payload.get("tracks", [])))
+    head = f"{len(payload.get('tracks', []))} selections from across One Radio, including tracks heard on "
+
+    def join(xs):
+        if len(xs) == 1:
+            return xs[0]
+        if len(xs) == 2:
+            return f"{xs[0]} and {xs[1]}"
+        return ", ".join(xs[:-1]) + ", and " + xs[-1]
+
+    text = head + join(names) + "."
+    k = len(names)
+    while len(text) > limit and k > 1:
+        k -= 1
+        text = head + join(names[:k] + [f"{len(names) - k} more"]) + "."
+    return text
+
+
+def _taste_spotify(conn, payload):
+    """Make the day's Spotify playlist on One Radio's account and put its
+    link in the payload (`spotify_url`). True if it worked."""
+    try:
+        d = datetime.date.fromisoformat(payload["date"])
+        name = f"One Radio Daily ({d.strftime('%b')} {d.day}, {d.year})"
+    except Exception:
+        name = "One Radio Daily"
+    stations = [{"name": t["station"], "tracks": [{"artist": t["artist"], "title": t["title"]}]}
+                for t in payload.get("tracks", [])]
+    try:
+        out, status = _spotify_make(conn, payload["date"], name, stations,
+                                    description=_taste_description(payload))
+    except Exception as e:
+        print(f"taste spotify failed: {e}", flush=True)
+        return False
+    if status == 200 and out.get("url"):
+        payload["spotify_url"] = out["url"]
+        return True
+    print(f"taste spotify: {status} {out}", flush=True)
+    return False
+
+
 @app.route("/dna/taste")
 def dna_taste():
     """
@@ -2027,7 +2090,9 @@ def dna_taste():
     Returns date, title, tracks [{station, tier, title, artist, year,
     category, playcount, obscurity, artwork, apple_music, spotify}],
     categories, stats {obscurity, year_median, genres [{category, pct}],
-    radar [pct per category]}.
+    radar [pct per category]}, spotify_url (the day's Spotify playlist on
+    One Radio's account, "One Radio Daily (Nov 29, 2026)"; missing if
+    Spotify couldn't be reached, retried every 5 minutes).
     """
     import json
     date = (request.args.get("date") or "")[:10] or datetime.date.today().isoformat()
@@ -2046,9 +2111,17 @@ def dna_taste():
                     payload = _build_taste(conn, date)
                     # keep it only if it came out full enough (lookups can be rate limited)
                     if len(payload["tracks"]) >= TASTE_SIZE * 3 // 4:
+                        _taste_spotify(conn, payload)
                         conn.execute("INSERT OR REPLACE INTO taste VALUES (?, ?, ?)",
                                      (date, json.dumps(payload), _time.time()))
                         conn.commit()
+        # Spotify wasn't reachable when the day was built: try again now.
+        if row and not payload.get("spotify_url") and _time.time() - _taste_spotify_tried.get(date, 0) > 300:
+            with _taste_lock:
+                _taste_spotify_tried[date] = _time.time()
+                if _taste_spotify(conn, payload):
+                    conn.execute("UPDATE taste SET payload = ? WHERE date = ?", (json.dumps(payload), date))
+                    conn.commit()
     finally:
         conn.close()
     resp = jsonify(payload)
