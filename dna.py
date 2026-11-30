@@ -2271,10 +2271,10 @@ const post = (path, body) => fetch(path, {method: 'POST', headers: {'Content-Typ
 document.getElementById('signin').onclick = async () => {
     try {
         if (!window.MusicKit) return msg('MusicKit is still loading, try again in a second.');
-        await MusicKit.configure({developerToken: DEV, app: {name: 'One Radio', build: '1.0'}});
+        await MusicKit.configure({developerToken: DEV, app: {name: 'One Radio', build: '1.0'}, storefrontId: 'us'});
         const token = await MusicKit.getInstance().authorize();
         msg(await post('/dna/apple/connect', {token}));
-    } catch (e) { msg('Sign-in failed: ' + e); }
+    } catch (e) { msg('Sign-in failed: ' + (e && (e.errorCode || e.name) ? `${e.errorCode || e.name}: ` : '') + (e && e.message || e)); console.error(e); }
 };
 document.getElementById('save').onclick = async () =>
     msg(await post('/dna/apple/link', {date: DATE, url: document.getElementById('url').value.trim()}));
