@@ -2297,7 +2297,11 @@ def _apple_exists(conn, playlist_id):
         if r.status_code == 404:
             return False
         if r.ok:
-            return bool(r.json().get("data"))
+            # A deleted playlist still answers, as a stub: no name, can't
+            # be edited, last modified 1970.
+            items = r.json().get("data") or []
+            a = (items[0].get("attributes") or {}) if items else {}
+            return bool(a.get("name")) and not (a.get("lastModifiedDate") or "").startswith("1970")
     except Exception as e:
         print(f"apple exists check failed: {e}", flush=True)
     return True
