@@ -2280,6 +2280,19 @@ def _apple_try(conn, method, path, **kw):
     return r2 if r2.ok or r2.status_code == 404 else r
 
 
+def _apple_exists(conn, playlist_id):
+    """Still in the library? (When Apple can't say, assume yes.)"""
+    try:
+        r = _apple(conn, "GET", f"/me/library/playlists/{playlist_id}")
+        if r.status_code == 404:
+            return False
+        if r.ok:
+            return bool(r.json().get("data"))
+    except Exception as e:
+        print(f"apple exists check failed: {e}", flush=True)
+    return True
+
+
 def _apple_create(conn, name, description, ids):
     r = _apple(conn, "POST", "/me/library/playlists", json={
         "attributes": {"name": name, "description": description},
@@ -2317,8 +2330,10 @@ def _taste_apple(conn, payload):
         description = _taste_description(payload)
         daily = conn.execute("SELECT playlist_id, url, date FROM apple_daily WHERE id = 1").fetchone()
         pid, url, on = (daily or (None, None, None))
+        if pid and not _apple_exists(conn, pid):
+            pid = url = on = None                  # deleted in Music: make a new one below
 
-        if not pid and manual and manual[0]:
+        if not pid and manual and manual[0] and _apple_exists(conn, manual[0]):
             # adopt the dated playlist already made today, under the plain name
             pid, on = manual[0], date
             _apple_try(conn, "PATCH", f"/me/library/playlists/{pid}",
@@ -2356,6 +2371,8 @@ def _taste_apple_dated(conn, payload, ids, description):
     date = payload["date"]
     row = conn.execute("SELECT playlist_id FROM apple_playlists WHERE date = ?", (date,)).fetchone()
     pid = row and row[0]
+    if pid and not _apple_exists(conn, pid):
+        pid = None                                 # deleted in Music: make it again
     if not pid:
         try:
             d = datetime.date.fromisoformat(date)
