@@ -961,18 +961,26 @@ class Stream:
                     self.show_logo = extract_value(show_info, ['picture','url'])
 
             if self.now_playing == None:
-                url = self.info_link + f"/schedule/range?startDate={today}&endDate={tomorrow}"
+                # The schedule's dates and times are Hong Kong time (UTC+8),
+                # so ask from the day before (by UTC it can still be yesterday
+                # there... or already tomorrow) and compare in HKT.
+                hk_today = (rn + timedelta(hours=8)).date()
+                url = (self.info_link + f"/schedule/range?startDate={hk_today - timedelta(days=1)}"
+                       f"&endDate={hk_today + timedelta(days=1)}")
                 info = requests.get(url, timeout=TIMEOUT).json()
                 for i in info:
-                    start = i['date'] + 'T' + i['startTime'] + '+00:00'
-                    if i['startTime'] > i['endTime']:
-                        end = datetime.fromisoformat(i['date']  + 'T' + i['endTime'] + '+08:00')
-                    else:
-                        end = datetime.fromisoformat(i['date']  + 'T' + i['endTime'] + '+08:00') + timedelta(1)
-                    if (rn > datetime.fromisoformat(start)) & (rn < end):
+                    try:
+                        start = datetime.fromisoformat(i['date'] + 'T' + i['startTime'] + '+08:00')
+                        end = datetime.fromisoformat(i['date'] + 'T' + i['endTime'] + '+08:00')
+                    except Exception:
+                        continue
+                    if end <= start:            # runs past midnight
+                        end += timedelta(days=1)
+                    if start <= rn < end:
                         self.now_playing = extract_value(i, ['title'])
                         self.show_logo = extract_value(i, ['picture','url'])
                         self.status = 'Live'
+                        break
             
             if self.show_logo:
                 parts = urlsplit(self.show_logo)
