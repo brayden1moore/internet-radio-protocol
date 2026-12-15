@@ -2066,6 +2066,47 @@ def _taste_description(payload, limit=300):
 
 
 SPOTIFY_DAILY_NAME = "One Radio Daily"
+# A cover per day: assets/daily-covers/2026-12-16.jpg (or .jpeg / .png).
+# Days without one get the standard cover.
+DAILY_COVERS = Path(__file__).resolve().parent / "assets" / "daily-covers"
+
+
+def _daily_cover(date):
+    """JPEG bytes for the day's cover, sized for Spotify (base64 must stay
+    under 256 KB), or the standard cover, or None."""
+    import io
+    from PIL import Image, ImageOps
+    src = next((DAILY_COVERS / f"{date}{ext}" for ext in (".jpg", ".jpeg", ".png", ".JPG", ".PNG")
+                if (DAILY_COVERS / f"{date}{ext}").exists()), None)
+    if src is None:
+        return SPOTIFY_COVER.read_bytes() if SPOTIFY_COVER.exists() else None
+    try:
+        im = ImageOps.exif_transpose(Image.open(src)).convert("RGB")
+        side = min(im.size)
+        left, top = (im.width - side) // 2, (im.height - side) // 2
+        im = im.crop((left, top, left + side, top + side))
+        for size, quality in ((800, 85), (640, 80), (640, 70), (500, 65)):
+            buf = io.BytesIO()
+            im.resize((size, size), Image.LANCZOS).save(buf, "JPEG", quality=quality, optimize=True)
+            if len(buf.getvalue()) * 4 / 3 < 250_000:
+                return buf.getvalue()
+    except Exception as e:
+        print(f"daily cover {src.name} failed: {e}", flush=True)
+    return SPOTIFY_COVER.read_bytes() if SPOTIFY_COVER.exists() else None
+
+
+def _spotify_set_cover(conn, playlist_id, date):
+    import base64
+    data = _daily_cover(date)
+    if not data:
+        return
+    try:
+        r = _spotify(conn, "PUT", f"/playlists/{playlist_id}/images",
+                     data=base64.b64encode(data), headers={"Content-Type": "image/jpeg"})
+        if not r.ok:
+            print(f"taste spotify: cover {r.status_code} {r.text[:160]}", flush=True)
+    except Exception as e:
+        print(f"taste spotify: cover failed: {e}", flush=True)
 
 
 def _near_day(a, b, days=1):
@@ -2162,6 +2203,7 @@ def _taste_spotify(conn, payload):
                              json={"name": SPOTIFY_DAILY_NAME, "description": description[:300]})
                 if not r.ok:
                     print(f"taste spotify: description {r.status_code} {r.text[:160]}", flush=True)
+                _spotify_set_cover(conn, pid, date)
             else:
                 r = _spotify(conn, "POST", "/me/playlists",
                              json={"name": SPOTIFY_DAILY_NAME, "description": description[:300], "public": True})
@@ -2177,13 +2219,7 @@ def _taste_spotify(conn, payload):
                     print(f"taste spotify: add failed: {e}", flush=True)
                     _spotify(conn, "DELETE", f"/playlists/{pid}/followers")
                     return False
-                if SPOTIFY_COVER.exists():
-                    try:
-                        _spotify(conn, "PUT", f"/playlists/{pid}/images",
-                                 data=base64.b64encode(SPOTIFY_COVER.read_bytes()),
-                                 headers={"Content-Type": "image/jpeg"})
-                    except Exception:
-                        pass
+                _spotify_set_cover(conn, pid, date)
             conn.execute("INSERT OR REPLACE INTO spotify_daily VALUES (1, ?, ?, ?, ?)",
                          (pid, url, date, _time.time()))
             conn.commit()
