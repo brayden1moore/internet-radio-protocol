@@ -3847,6 +3847,24 @@ Stream(
     hidden = True,
     song_basis = False,
     bmo_desc=""    
+),
+Stream(
+    name = 'KWPX Cowpoke Radio',
+    logo = "https://internetradioprotocol.org/logos/cowpoke.png",
+    location = 'Banta',
+    country = "US",
+    lat =  37.754,
+    lon = -121.371,
+    info_link = "https://pavo.prostreaming.net:2020/AudioPlayer/8034/playerInfo",
+    stream_link = 'https://pavo.prostreaming.net:8034/stream',
+    main_link = 'https://cowpokeradio.com',
+    about = "From the heart of the San Joaquin Valley, you’re tuned in to the legendary KWPX Cowpoke Radio, your Country Music Time Machine, featuring Johnny Cash, Buck Owens, Willie Nelson, Patsy Cline, Marty Robbins, Bob Wills and His Texas Playboys, Red Simpson, Ernest Tubb, Merle Haggard, the Maddox Brothers and Rose and other legends from Western Music’s greatest era!",
+    support_link = 'https://cowpokeradio.com/contact-cowpoke-radio/',
+    insta_link = None,
+    archive_link = None,
+    hidden = False,
+    song_basis = True,
+    bmo_desc='A "World Famous" western radio station broadcasting locally in the San Joaquin Valley in California and globally across "the interwebs."'    
 )
 
 
