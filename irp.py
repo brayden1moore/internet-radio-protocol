@@ -1808,7 +1808,12 @@ class Stream:
             info = requests.get(self.info_link, timeout=TIMEOUT).json()
             self.now_playing = extract_value(info, ['metadata'])
             self.status = "Live"
-        
+
+        elif self.name == 'KWPX Cowpoke Radio':
+            info = requests.get(self.info_link, timeout=TIMEOUT).json()
+            self.now_playing = extract_value(info, ['nowplaying'])
+            self.listeners = extract_value(info, ['connections'])
+            self.status = "Live"
 
         ### MARK: STATION LOGIC END
 
