@@ -1812,6 +1812,9 @@ class Stream:
         elif self.name == 'KWPX Cowpoke Radio':
             info = requests.get(self.info_link, timeout=TIMEOUT).json()
             self.now_playing = extract_value(info, ['nowplaying'])
+            if ' - ' in self.now_playing:
+                self.now_playing_artist = self.now_playing.split(' - ')[0]
+                self.now_playing = self.now_playing.split(' - ')[1]
             self.listeners = extract_value(info, ['connections'])
             self.status = "Live"
 
