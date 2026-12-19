@@ -2255,7 +2255,7 @@ Stream(
         lat = 47.6038321,
         lon = -122.3300624,
         info_link = "https://api.kexp.org/v2/plays/?format=json&limit=1",
-        stream_link = "https://kexp-mp3-128.streamguys1.com/kexp128.mp3",
+        stream_link =  "https://kexp.streamguys1.com/kexp64.aac",
         main_link = "https://www.kexp.org",
         about = "KEXP is an international community of music lovers and music makers, and a nonprofit organization fostering relationship and community building through broadcast, online, and in-person music experiences.",
         support_link = "https://www.kexp.org/donate/",
