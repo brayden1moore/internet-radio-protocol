@@ -1611,10 +1611,15 @@ class Stream:
                 self.now_playing = track
                 self.now_playing_artist = extract_value(info, ['result','metadata','artist'])
                 self.now_playing_subtitle = block if block != track else None
+                art = extract_value(info, ['result','metadata','artwork']) or {}
+                self.show_logo = art.get('512x512') or art.get('default') if isinstance(art, dict) else None
             else:
                 self.now_playing = block
                 self.now_playing_artist = None
                 self.now_playing_subtitle = None
+                self.show_logo = None
+            if self.show_logo:
+                self.show_logo_check()
 
         elif self.name == 'Duuu':
             info = requests.get(self.info_link, timeout=TIMEOUT).json()
@@ -1847,7 +1852,9 @@ class Stream:
             self.now_playing_subtitle,
         ]
 
-        return_string = " - ".join(p for p in parts if p).replace(' - - ',' - ').replace('\n',' ')
+        seen = set()
+        parts = [str(p) for p in parts if p and not (str(p).strip().lower() in seen or seen.add(str(p).strip().lower()))]
+        return_string = " - ".join(parts).replace(' - - ',' - ').replace('\n',' ')
         if self.song_basis == True:
             if isinstance(self.now_playing, str) and isinstance(self.now_playing_artist, str):
                 return_string = self.now_playing + ' by ' + self.now_playing_artist
