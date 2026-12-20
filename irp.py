@@ -3512,7 +3512,7 @@ Stream(
 ),
 Stream(
         name = 'Mouthfull Radio',
-        logo = "https://internetradioprotocol.org/logos/mouthfull.jpeg",
+        logo = "https://internetradioprotocol.org/logos/mouthfullnew.jpg",
         location = 'Wellington',
         country = "NZ",
         lat = -41.2887953,
@@ -3525,6 +3525,7 @@ Stream(
         insta_link = 'https://www.instagram.com/__mouthfull__',
         hidden = False,
         song_basis = True,
+        archive_link = "https://mouthfull.live/archive",
         bmo_desc = "New Zealand's capital city radio provides a good bet for music that's easy on the ears. A blend of well-loved cuts from a range of genres."
 ),
 Stream(
