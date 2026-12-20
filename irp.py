@@ -1861,10 +1861,11 @@ class Stream:
             if p and _norm(p) and _norm(p) not in _norm(" - ".join(kept)):
                 kept.append(str(p).strip())
         return_string = " - ".join(kept).replace(' - - ',' - ').replace('\n',' ')
-        if self.song_basis == True:
-            if isinstance(self.now_playing, str) and isinstance(self.now_playing_artist, str):
-                return_string = self.now_playing + ' by ' + self.now_playing_artist
-            if isinstance(self.now_playing_subtitle, str):
+        if self.song_basis == True and isinstance(self.now_playing, str) and isinstance(self.now_playing_artist, str):
+            # song stations: "Title by Artist - Show" (the join above already
+            # handles a missing artist, so only rebuild when there is one)
+            return_string = self.now_playing + ' by ' + self.now_playing_artist
+            if isinstance(self.now_playing_subtitle, str) and _norm(self.now_playing_subtitle) not in _norm(return_string):
                 return_string = return_string + ' - ' + self.now_playing_subtitle
         self.one_liner = return_string
 
