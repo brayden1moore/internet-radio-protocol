@@ -1852,9 +1852,15 @@ class Stream:
             self.now_playing_subtitle,
         ]
 
-        seen = set()
-        parts = [str(p) for p in parts if p and not (str(p).strip().lower() in seen or seen.add(str(p).strip().lower()))]
-        return_string = " - ".join(parts).replace(' - - ',' - ').replace('\n',' ')
+        # Skip a piece whose text is already in the line (an exact repeat, or a
+        # title that already ends in the show name, e.g. Radiocult replays).
+        def _norm(x):
+            return " ".join(html.unescape(str(x)).replace('\xa0', ' ').split()).lower()
+        kept = []
+        for p in parts:
+            if p and _norm(p) and _norm(p) not in _norm(" - ".join(kept)):
+                kept.append(str(p).strip())
+        return_string = " - ".join(kept).replace(' - - ',' - ').replace('\n',' ')
         if self.song_basis == True:
             if isinstance(self.now_playing, str) and isinstance(self.now_playing_artist, str):
                 return_string = self.now_playing + ' by ' + self.now_playing_artist
