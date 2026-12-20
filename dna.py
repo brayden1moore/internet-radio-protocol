@@ -547,11 +547,35 @@ PAGE_STYLE = """
   table.stations tbody tr:hover td.g{background:inherit}
 
   table.tags{max-width:600px}
+
+  /* daily playlists */
+  .days{border:1px solid #000;max-height:620px;overflow:auto}
+  details.day{border-bottom:1px solid var(--line)}
+  details.day:last-of-type{border-bottom:none}
+  details.day summary{display:grid;grid-template-columns:150px 150px 110px 120px 1fr;gap:10px;
+       padding:7px 10px;cursor:pointer;list-style:none;white-space:nowrap}
+  details.day summary::-webkit-details-marker{display:none}
+  details.day summary:hover{background:var(--gray)}
+  details.day[open] summary{background:var(--yellow)}
+  details.day[hidden]{display:none}
+  .d-date{font-family:"Archivo SemiBold",sans-serif}
+  .d-n,.d-stat{color:#555;font-variant-numeric:tabular-nums}
+  .d-genres{color:#888;overflow:hidden;text-overflow:ellipsis}
+  table.daytracks{table-layout:fixed;border-top:1px solid #000}
+  table.daytracks th{position:static;cursor:default}
+  table.daytracks th:nth-child(1){width:40px}
+  table.daytracks th:nth-child(5){width:60px}
+  table.daytracks th:nth-child(7){width:80px}
+  table.daytracks th:nth-child(8){width:100px}
+  table.daytracks a{color:#000}
+  table.daytracks tr.hit td{background:var(--yellow)}
   @media (max-width:700px){
     body{padding:12px}
     .bar .tools{margin-left:0;width:100%;flex-wrap:wrap}
     .bar input[type=search]{flex:1 1 140px;width:auto;min-width:0}
     .stats{grid-template-columns:repeat(2,1fr)}
+    details.day summary{grid-template-columns:1fr 1fr;white-space:normal}
+    .d-genres{grid-column:1 / -1}
   }
 </style>"""
 
@@ -577,6 +601,46 @@ PAGE = """<!doctype html>
     <div class="stat"><div class="v">{{ network.year_median or '—' }}</div><div class="k">median release year</div></div>
     <div class="stat"><div class="v">{{ '%.0f'|format(100 * (network.n_songs - network.n_unknown) / network.n_songs) if network.n_songs else '—' }}%</div><div class="k">songs on Last.fm</div></div>
     <div class="stat"><div class="v">{{ network.top_genre or '—' }}</div><div class="k">top genre ({{ '%.0f'|format(network.top_genre_pct) }}% of tags)</div></div>
+  </div>
+</section>
+
+<section>
+  <div class="bar"><h2>Daily playlists</h2>
+    <span class="meta">{{ tastes|length }} day{{ '' if tastes|length == 1 else 's' }}{% if tastes %} · since {{ tastes[-1].date }}{% endif %}</span>
+    <div class="tools">
+      <span class="count"></span>
+      <input type="search" class="dayfilter" placeholder="Filter songs, stations">
+      <a class="btn" href="/dna/taste.csv">CSV &darr;</a>
+    </div>
+  </div>
+  <div class="days">
+  {% for d in tastes %}
+    <details class="day">
+      <summary>
+        <span class="d-date">{{ d.label }}</span>
+        <span class="d-n">{{ d.n }} songs, {{ d.n_stations }} stations</span>
+        <span class="d-stat">{{ d.obscurity if d.obscurity is not none else '—' }} obscurity</span>
+        <span class="d-stat">{{ d.year_median or '—' }} median year</span>
+        <span class="d-genres">{{ d.genres }}</span>
+      </summary>
+      <table class="daytracks">
+        <thead><tr><th class=num>#</th><th>title</th><th>artist</th><th>station</th>
+          <th class=num>year</th><th>category</th><th class=num>obscurity</th><th></th></tr></thead>
+        <tbody>
+        {% for t in d.tracks %}
+          <tr><td class=num>{{ loop.index }}</td><td title="{{ t.title }}">{{ t.title }}</td>
+            <td title="{{ t.artist }}">{{ t.artist }}</td><td>{{ t.station }}</td>
+            <td class=num>{{ t.year or '' }}</td><td>{{ t.category or '' }}</td>
+            <td class=num>{{ t.obscurity if t.obscurity is not none else '' }}</td>
+            <td>{% if t.apple_music %}<a href="{{ t.apple_music }}" target="_blank" rel="noopener">Apple Music</a>{% endif %}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </details>
+  {% else %}
+    <div class="empty" style="display:block">No daily playlists yet</div>
+  {% endfor %}
+  <div class="empty dayempty">No matching days</div>
   </div>
 </section>
 
@@ -751,6 +815,36 @@ document.querySelectorAll("input.filter").forEach(function(input){
   }
   input.addEventListener("input", function(){ clearTimeout(t); t = setTimeout(apply, 120); });
 });
+
+// daily playlists: show days with a matching song/station, open them, mark the rows
+(function(){
+  var input = document.querySelector("input.dayfilter");
+  if (!input) return;
+  var days = Array.prototype.slice.call(document.querySelectorAll("details.day"));
+  var count = input.parentNode.querySelector(".count");
+  var empty = document.querySelector(".dayempty");
+  var t;
+  function apply(){
+    var words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+    var shown = 0;
+    days.forEach(function(d){
+      var any = !words.length;
+      Array.prototype.forEach.call(d.querySelectorAll("tbody tr"), function(r){
+        var txt = r.textContent.toLowerCase();
+        var hit = words.length && words.every(function(w){ return txt.indexOf(w) !== -1; });
+        r.classList.toggle("hit", !!hit);
+        if (hit) any = true;
+      });
+      if (!any && words.length && words.every(function(w){ return d.querySelector("summary").textContent.toLowerCase().indexOf(w) !== -1; })) any = true;
+      d.hidden = !any;
+      d.open = !!(words.length && any);
+      if (any) shown++;
+    });
+    count.textContent = words.length ? shown + " / " + days.length + " days" : "";
+    if (empty) empty.style.display = (days.length && !shown) ? "block" : "none";
+  }
+  input.addEventListener("input", function(){ clearTimeout(t); t = setTimeout(apply, 150); });
+})();
 </script>
 </body></html>
 """
@@ -953,6 +1047,50 @@ def csv_response(header, row_iter, filename):
 
 # --------------------------------------------------------------------- routes
 
+def load_tastes(conn):
+    """Every saved daily playlist, newest first, shaped for the DNA page."""
+    import json
+    try:
+        rows = conn.execute("SELECT date, payload FROM taste ORDER BY date DESC").fetchall()
+    except sqlite3.OperationalError:
+        return []
+    out = []
+    for date, payload in rows:
+        try:
+            p = json.loads(payload)
+        except Exception:
+            continue
+        tracks = p.get("tracks") or []
+        stats = p.get("stats") or {}
+        try:
+            d = datetime.date.fromisoformat(date)
+            label = f"{d.strftime('%a %b')} {d.day}, {d.year}"
+        except Exception:
+            label = date
+        out.append({
+            "date": date, "label": label, "tracks": tracks, "n": len(tracks),
+            "n_stations": len({t.get("station") for t in tracks}),
+            "obscurity": stats.get("obscurity"), "year_median": stats.get("year_median"),
+            "genres": ", ".join(f"{g['category']} {g['pct']}%" for g in (stats.get("genres") or [])[:4]),
+        })
+    return out
+
+
+@app.route("/dna/taste.csv")
+def dna_taste_csv():
+    """Every song of every daily playlist."""
+    conn = _conn()
+    try:
+        days = load_tastes(conn)
+    finally:
+        conn.close()
+    rows = ((d["date"], i, t.get("station"), t.get("artist"), t.get("title"), t.get("year"),
+             t.get("category"), t.get("obscurity"), t.get("playcount"), t.get("apple_music"))
+            for d in days for i, t in enumerate(d["tracks"], 1))
+    return csv_response(["date", "position", "station", "artist", "title", "year", "category",
+                         "obscurity", "lastfm_plays", "apple_music"], rows, "daily-playlists.csv")
+
+
 @app.route("/dna")
 def dna():
     limit = max(1, min(request.args.get("n", DEFAULT_ROW_LIMIT, type=int), 20000))
@@ -969,6 +1107,7 @@ def dna():
             misses=r["misses"],
             rows=load_recent_rows(conn, limit),
             total_rows=total_rows(conn),
+            tastes=load_tastes(conn),
             pin_station=None,
         )
     finally:
