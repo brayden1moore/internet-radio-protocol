@@ -1600,8 +1600,6 @@ class Stream:
             else:
                 self.status = 'Live'
             block = extract_value(info, ['result','content','title']) or extract_value(info, ['result','content','name'])
-            # metadata is the file playing out; Radiocult keeps it after the
-            # file ends, so only trust it while it's still within its length
             started = extract_value(info, ['result','metadata','playoutStartUnixTimestamp'])
             length = extract_value(info, ['result','metadata','duration'])
             try:
