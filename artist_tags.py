@@ -35,6 +35,8 @@ def artist_top_tags(artist, conn, lastfm_key, limit=5, min_weight=10, sleep=0.25
         return row[0] or None 
 
     tags = _fetch(key, lastfm_key, limit, min_weight)
+    if tags is _FAILED:
+        return None          # Last.fm didn't answer properly: don't cache "no tags"
     conn.execute(
         "INSERT OR REPLACE INTO artist_tag_cache (artist, tags, fetched) "
         "VALUES (?,?,?)",
@@ -43,6 +45,9 @@ def artist_top_tags(artist, conn, lastfm_key, limit=5, min_weight=10, sleep=0.25
     conn.commit()
     time.sleep(sleep)
     return tags
+
+
+_FAILED = object()
 
 
 def _fetch(artist, lastfm_key, limit, min_weight):
@@ -56,8 +61,12 @@ def _fetch(artist, lastfm_key, limit, min_weight):
             headers={"User-Agent": UA}, timeout=30,
         )
         data = r.json()
-    except Exception:
-        return None
+    except Exception as e:
+        print(f"[lastfm] artist tags request failed: {e}", flush=True)
+        return _FAILED
+    if "error" in data and data.get("error") != 6:     # 6 = artist not found
+        print(f"[lastfm] artist tags ERROR {data.get('error')}: {data.get('message')}", flush=True)
+        return _FAILED
     raw = data.get("toptags", {}).get("tag", [])
     if not raw:
         return None

@@ -210,9 +210,14 @@ def lastfm(artist, title):
             headers={"User-Agent": UA}, timeout=30,
         )
         data = r.json()
-    except Exception:
+    except Exception as e:
+        print(f"[lastfm] request failed: {e}", flush=True)
         return None
     if "track" not in data:
+        # error 6 is just "track not found"; anything else (bad key, Pro
+        # required, rate limit) means every lookup is failing: say so.
+        if data.get("error") not in (None, 6):
+            print(f"[lastfm] ERROR {data.get('error')}: {data.get('message')}", flush=True)
         return None
     t = data["track"]
     tags = [tag["name"] for tag in t.get("toptags", {}).get("tag", [])]
