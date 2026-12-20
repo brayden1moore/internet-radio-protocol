@@ -1594,10 +1594,29 @@ class Stream:
 
         elif self.name == 'Mouthfull Radio':
             info = requests.get(self.info_link, timeout=TIMEOUT).json()
-            self.status = 'Re-Run' if extract_value(info, ['result','status']) =='defaultPlaylist' else 'Live'
-            self.now_playing = extract_value(info, ['result','metadata','title']) 
-            self.now_playing_artist = extract_value(info, ['result','metadata','artist']) 
-            self.now_playing_subtitle = extract_value(info, ['result','content','name'])
+            media_type = extract_value(info, ['result','content','media','type'])
+            if extract_value(info, ['result','status']) == 'defaultPlaylist' or media_type in ('playlist', 'mix'):
+                self.status = 'Re-Run'
+            else:
+                self.status = 'Live'
+            block = extract_value(info, ['result','content','title']) or extract_value(info, ['result','content','name'])
+            # metadata is the file playing out; Radiocult keeps it after the
+            # file ends, so only trust it while it's still within its length
+            started = extract_value(info, ['result','metadata','playoutStartUnixTimestamp'])
+            length = extract_value(info, ['result','metadata','duration'])
+            try:
+                fresh = time.time() < float(started) + float(length) + 120
+            except (TypeError, ValueError):
+                fresh = True
+            track = extract_value(info, ['result','metadata','title']) if fresh else None
+            if track:
+                self.now_playing = track
+                self.now_playing_artist = extract_value(info, ['result','metadata','artist'])
+                self.now_playing_subtitle = block if block != track else None
+            else:
+                self.now_playing = block
+                self.now_playing_artist = None
+                self.now_playing_subtitle = None
 
         elif self.name == 'Duuu':
             info = requests.get(self.info_link, timeout=TIMEOUT).json()
