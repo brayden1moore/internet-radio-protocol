@@ -1820,8 +1820,9 @@ class Stream:
 
         elif self.name == 'Jerome FM':
             info = requests.get(self.info_link, timeout=TIMEOUT).json()
-            self.now_playing = extract_value(info, ['icestats','source','title'])
-            self.listeners = extract_value(info, ['icestats','source','listeners'])
+            self.now_playing = extract_value(info, ['nowPlaying','title'])
+            self.show_logo = extract_value(info, ['nowPlaying','coverUrl'])
+            self.listeners = extract_value(info, ['listenercount'])
             self.status = 'Live'
             if not self.now_playing:
                 self.status = 'Offline'
@@ -3852,8 +3853,8 @@ Stream(
         country = "US",
         lat = 39.8043,
         lon =  -76.9842,
-        info_link = "https://radio.jeromefm.live/status-json.xsl",
-        stream_link = 'https://radio.jeromefm.live/stream',
+        info_link = "https://studio.netradio.club/api/public/tenants/jeromefm/stream",
+        stream_link = 'https://stream.netradio.club/hls/jeromefm/main.m3u8',
         main_link = 'https://jeromefm.live',
         about = "Based in Pennsylvania, JEROME was founded in 2016 by Matt Lutz as an experimental label and platform dedicated to music driven by ideas rather than genre or popularity. Originally launched as a mixfile series to provide a voice for lesser-known talent, the project has since evolved into a label featuring releases from artists such as Worli, Morten HD, BLEID, Lensk, and more. JEROME is embarking on a new chapter: JEROME FM. This digital radio station serves as a home for our friends and collaborators to explore diverse musical territories, both past and present.",
         support_link = 'https://www.jeromefm.live/donate',
