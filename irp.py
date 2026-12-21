@@ -1528,15 +1528,12 @@ class Stream:
 
         elif self.name == 'Muito Radio':
             info = requests.get(self.info_link, timeout=TIMEOUT).json()
-            self.now_playing = extract_value(info,['tracks','current','name'])
+            self.now_playing = extract_value(info,['now_playing','song','title'])
+            self.listeners = extract_value(info,['listeners','total'])
             if self.now_playing:
-                self.status = 'Live'
+                self.status = 'Live' if extract_value(info, ['live','is_live']) == True else 'Re-Run'
             else:
-                self.now_playing = extract_value(info,['shows','current','name'])
-                if self.now_playing:
-                    self.status = 'Live'
-                else:
-                    self.status = 'Offline'
+                self.status = 'Offline'
 
         elif self.name == 'East Village Radio':
             headers = {
@@ -3473,13 +3470,13 @@ Stream(
 ),
 Stream(
         name = 'Muito Radio',
-        logo = "https://internetradioprotocol.org/logos/muito.jpg",
+        logo = "https://internetradioprotocol.org/logos/muitonew.png",
         location = 'Buenos Aires',
         country = "AR",
         lat = -34.6083696,
         lon = -58.4440583,
-        info_link = "https://muitoradio.airtime.pro/api/live-info-v2",
-        stream_link = 'https://muitoradio.out.airtime.pro/muitoradio_a',
+        info_link = "https://radio.muitoradio.com/api/nowplaying_static/muito.json",
+        stream_link = 'https://radio.muitoradio.com/listen/muito/radio.mp3',
         main_link = 'https://www.muitoradio.com',
         about = "(In)dependent community radio based in Buenos Aires. With the syncretic vocation of the Brazilian tropicalist movement of the 60s, we embrace mixing as a basis and crossover as a policy, with the desire to amplify a sound that escapes the forms of production, circulation and consumption that tend to homogenise our cultural practices.",
         support_link = 'https://www.mercadopago.com.ar/subscriptions/checkout?preapproval_plan_id=05fce6105847446a9727e8cecbdbb891',
