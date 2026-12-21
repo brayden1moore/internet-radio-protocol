@@ -2205,7 +2205,7 @@ def _build_taste(conn, date):
     n_cat = sum(counts.values()) or 1
     return {
         "date": date,
-        "title": "A taste of One Radio",
+        "title": "One Radio Daily",
         "tracks": tracks,
         "categories": cats,
         "stats": {
