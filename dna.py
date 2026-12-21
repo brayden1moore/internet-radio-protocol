@@ -590,7 +590,6 @@ PAGE = """<!doctype html>
 
 <section>
   <div class="bar"><h2>Platform</h2>
-    {% if platform.first_ts %}<span class="meta">polling since {{ platform.first_ts[:10] }} · last poll {{ platform.last_ts[:16].replace('T',' ') }} UTC</span>{% endif %}
   </div>
   <div class="stats">
     <div class="stat"><div class="v">{{ '{:,}'.format(platform.polls) }}</div><div class="k">polls</div></div>
@@ -601,46 +600,6 @@ PAGE = """<!doctype html>
     <div class="stat"><div class="v">{{ network.year_median or '—' }}</div><div class="k">median release year</div></div>
     <div class="stat"><div class="v">{{ '%.0f'|format(100 * (network.n_songs - network.n_unknown) / network.n_songs) if network.n_songs else '—' }}%</div><div class="k">songs on Last.fm</div></div>
     <div class="stat"><div class="v">{{ network.top_genre or '—' }}</div><div class="k">top genre ({{ '%.0f'|format(network.top_genre_pct) }}% of tags)</div></div>
-  </div>
-</section>
-
-<section>
-  <div class="bar"><h2>Daily playlists</h2>
-    <span class="meta">{{ tastes|length }} day{{ '' if tastes|length == 1 else 's' }}{% if tastes %} · since {{ tastes[-1].date }}{% endif %}</span>
-    <div class="tools">
-      <span class="count"></span>
-      <input type="search" class="dayfilter" placeholder="Filter songs, stations">
-      <a class="btn" href="/dna/taste.csv">CSV &darr;</a>
-    </div>
-  </div>
-  <div class="days">
-  {% for d in tastes %}
-    <details class="day">
-      <summary>
-        <span class="d-date">{{ d.label }}</span>
-        <span class="d-n">{{ d.n }} songs, {{ d.n_stations }} stations</span>
-        <span class="d-stat">{{ d.obscurity if d.obscurity is not none else '—' }} obscurity</span>
-        <span class="d-stat">{{ d.year_median or '—' }} median year</span>
-        <span class="d-genres">{{ d.genres }}</span>
-      </summary>
-      <table class="daytracks">
-        <thead><tr><th class=num>#</th><th>title</th><th>artist</th><th>station</th>
-          <th class=num>year</th><th>category</th><th class=num>obscurity</th><th></th></tr></thead>
-        <tbody>
-        {% for t in d.tracks %}
-          <tr><td class=num>{{ loop.index }}</td><td title="{{ t.title }}">{{ t.title }}</td>
-            <td title="{{ t.artist }}">{{ t.artist }}</td><td>{{ t.station }}</td>
-            <td class=num>{{ t.year or '' }}</td><td>{{ t.category or '' }}</td>
-            <td class=num>{{ t.obscurity if t.obscurity is not none else '' }}</td>
-            <td>{% if t.apple_music %}<a href="{{ t.apple_music }}" target="_blank" rel="noopener">Apple Music</a>{% endif %}</td></tr>
-        {% endfor %}
-        </tbody>
-      </table>
-    </details>
-  {% else %}
-    <div class="empty" style="display:block">No daily playlists yet</div>
-  {% endfor %}
-  <div class="empty dayempty">No matching days</div>
   </div>
 </section>
 
@@ -688,7 +647,6 @@ PAGE = """<!doctype html>
 
 <section>
   <div class="bar"><h2>Stations</h2>
-    <span class="meta">{{ stations|length }} · genre columns are % of that station's category hits</span>
     <div class="tools">
       <span class="count"></span>
       <input type="search" class="filter" placeholder="Filter stations" data-table="t-stations">
@@ -744,8 +702,46 @@ PAGE = """<!doctype html>
 </section>
 
 <section>
+  <div class="bar"><h2>Daily playlists</h2>
+    <div class="tools">
+      <span class="count"></span>
+      <input type="search" class="dayfilter" placeholder="Filter songs, stations">
+      <a class="btn" href="/dna/taste.csv">CSV &darr;</a>
+    </div>
+  </div>
+  <div class="days">
+  {% for d in tastes %}
+    <details class="day">
+      <summary>
+        <span class="d-date">{{ d.label }}</span>
+        <span class="d-n">{{ d.n }} songs, {{ d.n_stations }} stations</span>
+        <span class="d-stat">{{ d.obscurity if d.obscurity is not none else '—' }} obscurity</span>
+        <span class="d-stat">{{ d.year_median or '—' }} median year</span>
+        <span class="d-genres">{{ d.genres }}</span>
+      </summary>
+      <table class="daytracks">
+        <thead><tr><th class=num>#</th><th>title</th><th>artist</th><th>station</th>
+          <th class=num>year</th><th>category</th><th class=num>obscurity</th><th></th></tr></thead>
+        <tbody>
+        {% for t in d.tracks %}
+          <tr><td class=num>{{ loop.index }}</td><td title="{{ t.title }}">{{ t.title }}</td>
+            <td title="{{ t.artist }}">{{ t.artist }}</td><td>{{ t.station }}</td>
+            <td class=num>{{ t.year or '' }}</td><td>{{ t.category or '' }}</td>
+            <td class=num>{{ t.obscurity if t.obscurity is not none else '' }}</td>
+            <td>{% if t.apple_music %}<a href="{{ t.apple_music }}" target="_blank" rel="noopener">Apple Music</a>{% endif %}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </details>
+  {% else %}
+    <div class="empty" style="display:block">No daily playlists yet</div>
+  {% endfor %}
+  <div class="empty dayempty">No matching days</div>
+  </div>
+</section>
+
+<section>
   <div class="bar"><h2>Uncategorized tags</h2>
-    <span class="meta">{{ misses|length }} distinct, from unresolved rows only</span>
     <div class="tools">
       <span class="count"></span>
       <input type="search" class="filter" placeholder="Filter tags" data-table="t-tags">
@@ -2130,29 +2126,71 @@ def _taste_song(conn, station, date, want, rng, max_tries=5):
     return None
 
 
+# Hand-picked days: assets/daily-lists/<date>.csv (artist,title,station) is
+# used as that day's playlist, in that order, instead of the random pick.
+DAILY_LISTS = Path(__file__).resolve().parent / "assets" / "daily-lists"
+
+
+def _taste_from_list(conn, date):
+    """The day's hand-picked songs, or None if there's no list for it.
+    Each song gets its Apple Music link and artwork, and its year, category
+    and Last.fm plays from the polls when we have it. Songs Apple Music
+    can't find stay in (the Spotify playlist and the site still use them)."""
+    import csv
+    src = DAILY_LISTS / f"{date}.csv"
+    if not src.exists():
+        return None
+    fix = station_stats.fix_text
+    tracks = []
+    with open(src, newline="", encoding="utf-8-sig") as f:
+        for row in csv.DictReader(f):
+            artist = (row.get("artist") or "").strip()
+            title = (row.get("title") or "").strip()
+            if not artist or not title:
+                continue
+            first = artist.split(",")[0].strip().lower()
+            hit = conn.execute(
+                "SELECT category, acr_release, mb_year, lf_playcount FROM plays"
+                " WHERE matched = 1 AND LOWER(title) LIKE ? AND LOWER(artist) LIKE ?"
+                " ORDER BY lf_playcount IS NULL, ts DESC LIMIT 1",
+                (title.lower() + "%", first + "%")).fetchone()
+            category, acr_release, mb_year, playcount = hit or (None, None, None, None)
+            links = _track_links(conn, artist, title)
+            if not links["apple_music"]:
+                print(f"daily list {date}: no Apple Music match for {artist} - {title}", flush=True)
+            tracks.append({"station": (row.get("station") or "").strip() or "One Radio",
+                           "tier": "list", "title": fix(title), "artist": fix(artist),
+                           "year": station_stats._plausible_year(acr_release, mb_year),
+                           "category": category, "playcount": playcount, **links})
+    return tracks
+
+
 def _build_taste(conn, date):
     import random
     import statistics
     from collections import Counter
     dna_ = rollups(conn)["dna"]
     radar, totals, cats = dna_["radar"], dna_["totals"], dna_["categories"]
-    listed = _listed_stations()
-    eligible = sorted(s for s in radar
-                      if (totals.get(s) or 0) >= station_stats.DAILY_MIN_TOTAL
-                      and (listed is None or s in listed))
-    rng = random.Random(f"taste|{date}")
-    rng.shuffle(eligible)
 
-    tracks = []
-    for station in eligible:
-        if len(tracks) >= TASTE_SIZE:
-            break
-        # take turns popular / middle / deep, so the mix spans the range
-        want = TASTE_TIERS[len(tracks) % 3]
-        song = _taste_song(conn, station, date, want, random.Random(f"taste|{date}|{station}"))
-        if song:
-            tracks.append(song)
-    rng.shuffle(tracks)   # stations in no particular order
+    tracks = _taste_from_list(conn, date)
+    if tracks is None:
+        listed = _listed_stations()
+        eligible = sorted(s for s in radar
+                          if (totals.get(s) or 0) >= station_stats.DAILY_MIN_TOTAL
+                          and (listed is None or s in listed))
+        rng = random.Random(f"taste|{date}")
+        rng.shuffle(eligible)
+
+        tracks = []
+        for station in eligible:
+            if len(tracks) >= TASTE_SIZE:
+                break
+            # take turns popular / middle / deep, so the mix spans the range
+            want = TASTE_TIERS[len(tracks) % 3]
+            song = _taste_song(conn, station, date, want, random.Random(f"taste|{date}|{station}"))
+            if song:
+                tracks.append(song)
+        rng.shuffle(tracks)   # stations in no particular order
 
     # Stats for the playlist itself.
     ref = sorted(station_stats._play_score(r[0]) for r in conn.execute(
@@ -2740,64 +2778,124 @@ def apple_link():
     return "Saved." if url else "Cleared."
 
 
+TASTE_TZ = "America/Los_Angeles"     # whose midnight starts a new daily playlist
+_taste_previews = {}                  # date -> (time, payload), unsaved previews
+
+
+def _taste_today():
+    from zoneinfo import ZoneInfo
+    return datetime.datetime.now(ZoneInfo(TASTE_TZ)).date()
+
+
+def _taste_saved(conn, date):
+    import json
+    conn.execute("CREATE TABLE IF NOT EXISTS taste (date TEXT PRIMARY KEY, payload TEXT, ts REAL)")
+    row = conn.execute("SELECT payload FROM taste WHERE date = ?", (date,)).fetchone()
+    return json.loads(row[0]) if row else None
+
+
+def _taste_build_and_save(conn, date):
+    """Build the day and keep it (if it came out full enough, or is a
+    hand-picked list). Returns the payload either way. Touches nothing else:
+    the Spotify playlist is only changed by /dna/taste/publish."""
+    import json
+    with _taste_lock:   # one build at a time; others wait and reuse it
+        payload = _taste_saved(conn, date)
+        if payload is None:
+            payload = _build_taste(conn, date)
+            if len(payload["tracks"]) >= TASTE_SIZE * 3 // 4 or (DAILY_LISTS / f"{date}.csv").exists():
+                conn.execute("INSERT OR REPLACE INTO taste VALUES (?, ?, ?)",
+                             (date, json.dumps(payload), _time.time()))
+                conn.commit()
+    return payload
+
+
+def _taste_with_links(conn, payload):
+    """The day's playlist links, added at answer time (not stored): the one
+    Spotify playlist, if it holds this day's songs (or a day either side,
+    for listeners in other time zones)."""
+    payload = dict(payload)
+    payload.pop("spotify_url", None)
+    try:
+        _ensure_spotify_tables(conn)
+        row = conn.execute("SELECT url, date FROM spotify_daily WHERE id = 1").fetchone()
+        if row and row[0] and (row[1] == payload["date"] or _near_day(payload["date"], row[1])):
+            payload["spotify_url"] = row[0]
+    except Exception:
+        pass
+    return payload
+
+
 @app.route("/dna/taste")
 def dna_taste():
     """
-    A taste of One Radio: TASTE_SIZE songs from as many different stations,
-    the same for everyone on a given ?date=YYYY-MM-DD. Built once per date
-    (first request; can take a minute while songs are matched on Apple Music)
-    and kept in the `taste` table.
+    A taste of One Radio: TASTE_SIZE songs from as many different stations
+    (or a hand-picked list, assets/daily-lists/<date>.csv), the same for
+    everyone on a given ?date=YYYY-MM-DD. Read-only as far as playlists go:
+    it never changes the Spotify playlist (see /dna/taste/publish).
+
+    - A saved day is returned as saved.
+    - A day that has started somewhere (up to tomorrow, Pacific) and isn't
+      saved yet is built and saved, as before.
+    - Further-out days, or ?preview=1 for any day, are built but not saved:
+      a preview (marked "preview": true), kept in memory for 10 minutes.
+
     Returns date, title, tracks [{station, tier, title, artist, year,
     category, playcount, obscurity, artwork, apple_music, spotify}],
     categories, stats {obscurity, year_median, genres [{category, pct}],
-    radar [pct per category]}, spotify_url (the day's Spotify playlist on
-    One Radio's account, "One Radio Daily (Nov 29, 2026)"; missing if
-    Spotify couldn't be reached, retried every 5 minutes), apple_url (the
-    same playlist on the Apple Music account, once it has a public link).
+    radar [pct per category]}, spotify_url (the "One Radio Daily" playlist,
+    when it holds this day's songs).
     """
-    import json
-    date = (request.args.get("date") or "")[:10] or datetime.date.today().isoformat()
+    date = (request.args.get("date") or "")[:10] or _taste_today().isoformat()
+    preview = request.args.get("preview") in ("1", "true", "yes")
     conn = _conn()
     try:
-        conn.execute("CREATE TABLE IF NOT EXISTS taste (date TEXT PRIMARY KEY, payload TEXT, ts REAL)")
-        row = conn.execute("SELECT payload FROM taste WHERE date = ?", (date,)).fetchone()
-        if row:
-            payload = json.loads(row[0])
-        else:
-            with _taste_lock:   # one build at a time; others wait and reuse it
-                row = conn.execute("SELECT payload FROM taste WHERE date = ?", (date,)).fetchone()
-                if row:
-                    payload = json.loads(row[0])
+        payload = None if preview else _taste_saved(conn, date)
+        if payload is None:
+            today = _taste_today()
+            try:
+                saveable = datetime.date.fromisoformat(date) <= today + datetime.timedelta(days=1)
+            except ValueError:
+                return jsonify({"error": "date must be YYYY-MM-DD"}), 400
+            if saveable and not preview:
+                payload = _taste_build_and_save(conn, date)
+            else:
+                hit = _taste_previews.get(date)
+                if hit and _time.time() - hit[0] < 600:
+                    payload = hit[1]
                 else:
-                    payload = _build_taste(conn, date)
-                    # keep it only if it came out full enough (lookups can be rate limited)
-                    if len(payload["tracks"]) >= TASTE_SIZE * 3 // 4:
-                        _taste_spotify(conn, payload)
-                        _taste_apple_tried[date] = _time.time()
-                        _taste_apple(conn, payload)
-                        conn.execute("INSERT OR REPLACE INTO taste VALUES (?, ?, ?)",
-                                     (date, json.dumps(payload), _time.time()))
-                        conn.commit()
-        # Spotify wasn't reachable when the day was built: try again now.
-        if row and not payload.get("spotify_url") and _time.time() - _taste_spotify_tried.get(date, 0) > 300:
-            with _taste_lock:
-                _taste_spotify_tried[date] = _time.time()
-                if _taste_spotify(conn, payload):
-                    conn.execute("UPDATE taste SET payload = ? WHERE date = ?", (json.dumps(payload), date))
-                    conn.commit()
-        # Apple Music: make the playlist if it isn't yet, and look for its public link.
-        if row and not payload.get("apple_url") and _time.time() - _taste_apple_tried.get(date, 0) > 300:
-            with _taste_lock:
-                _taste_apple_tried[date] = _time.time()
-                if _taste_apple(conn, payload):
-                    conn.execute("UPDATE taste SET payload = ? WHERE date = ?", (json.dumps(payload), date))
-                    conn.commit()
+                    with _taste_lock:
+                        payload = dict(_build_taste(conn, date), preview=True)
+                    _taste_previews[date] = (_time.time(), payload)
+        payload = _taste_with_links(conn, payload)
     finally:
         conn.close()
     resp = jsonify(payload)
     resp.headers["Access-Control-Allow-Origin"] = "*"
     resp.headers["Cache-Control"] = "no-store"
     return resp
+
+
+@app.route("/dna/taste/publish")
+def dna_taste_publish():
+    """Run by the server's cron: make sure today's (Pacific) playlist is built
+    and saved, then put its songs, description and cover on the Spotify
+    "One Radio Daily" playlist. Safe to call any number of times; it only ever
+    acts on today and never moves the Spotify playlist backwards."""
+    date = _taste_today().isoformat()
+    conn = _conn()
+    try:
+        payload = _taste_saved(conn, date) or _taste_build_and_save(conn, date)
+        ok = _taste_spotify(conn, dict(payload))
+        row = None
+        try:
+            row = conn.execute("SELECT url, date FROM spotify_daily WHERE id = 1").fetchone()
+        except Exception:
+            pass
+    finally:
+        conn.close()
+    return jsonify({"date": date, "tracks": len(payload.get("tracks", [])), "spotify": ok,
+                    "spotify_url": row and row[0], "spotify_has": row and row[1]})
 
 
 ensure_indexes()
