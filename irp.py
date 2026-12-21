@@ -3961,7 +3961,7 @@ Stream(
     bandcamp_link = None,
     hidden = False,
     song_basis = False,
-    bmo_desc='Smooth Australian station selecting tracks from dub to new wave to funk that you will want to play for company.'    
+    bmo_desc='New Australian station selecting smooth tracks from dub to new wave to funk.'    
 )
 
 
