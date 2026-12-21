@@ -1184,7 +1184,9 @@ class Stream:
             info = requests.get(self.info_link, timeout=TIMEOUT).json()
             self.now_playing = extract_value(info, ['currentEvent','showName'])
             self.now_playing_artist = extract_value(info, ['currentEvent','artists'], rule='list')
-            self.status = "Live" if self.now_playing else "Offline"
+            self.status = "Live" if self.now_playing else "Re-Run"
+            if self.now_playing == 'Re-Run':
+                self.now_playing = 'Worldwide FM Archives'
 
         elif self.name == 'KUSF':
             info = requests.get(self.info_link, timeout=TIMEOUT).json()
