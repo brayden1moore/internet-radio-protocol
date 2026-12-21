@@ -6284,7 +6284,7 @@
                     if (t.apple_url) links.push(`<a href="${esc(t.apple_url)}" target="_blank" rel="noopener">Apple Music</a>`);
                     if (t.spotify_url) links.push(`<a href="${esc(t.spotify_url)}" target="_blank" rel="noopener">Spotify</a>`);
                     if (!links.length) return;
-                    dailyLinks.innerHTML = `<span class="daily-label">Today's playlist</span>${links.join('')}`;
+                    dailyLinks.innerHTML = `<span class="daily-label">Daily playlist</span>${links.join('')}`;
                     dailyLinks.hidden = false;
                 })
                 .catch(() => {});
