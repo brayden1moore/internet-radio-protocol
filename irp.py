@@ -708,7 +708,8 @@ class Stream:
 
                 if (episode_time <= now_utc <= episode_end) & (episode_date.date() == now_utc.date()):
                     self.now_playing = i['title']
-                    self.now_playing_subtitle = i['subtitle']
+                    self.now_playing_subtitle = i.get('subtitle') or ' - '.join(
+                        x for x in [i.get('artistTitle'), i.get('displayTitle')] if x) or None
                     self.status = 'Live'
                     self.genres = None
                     self.additional_info = None
