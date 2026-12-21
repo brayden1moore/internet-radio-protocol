@@ -4159,6 +4159,16 @@ def main_loop():
                 if name not in updated:
                     updated[name] = val
 
+            # last time each station was on air (check.py flags long silences,
+            # which often mean a moved endpoint). A station first seen offline
+            # starts its clock now.
+            now_iso = str(datetime.now(timezone.utc))
+            for name, val in updated.items():
+                if val.get('status') not in ('Offline', None, ''):
+                    val['lastOnline'] = now_iso
+                else:
+                    val['lastOnline'] = val.get('lastOnline') or prior_values.get(name, {}).get('lastOnline') or now_iso
+
             current_names = {s.name for s in streams}
             updated = {k: v for k, v in updated.items() if k in current_names}
             with open('info.json', 'w') as f:

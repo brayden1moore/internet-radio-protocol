@@ -83,6 +83,13 @@ def check(v):
         if logo_resp!=200:
             review_list.append(f'Logo unresponsive ({v['logo']})')
 
+        # offline for a day or more often means the station moved its endpoint
+        last_online = v.get('lastOnline')
+        if status in ('Offline', None, '') and last_online:
+            days = (now - datetime.fromisoformat(last_online)).total_seconds() / 86400
+            if days >= 1:
+                review_list.append(f'Offline for {days:.1f} days, endpoint may have changed')
+
         if (show_logo_resp!=200) and (show_logo_resp!=None):
             review_list.append(f'Show logo unresponsive ({v['showLogo']})')
 

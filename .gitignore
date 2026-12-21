@@ -5,3 +5,11 @@ status.json
 errorlog.txt
 check.json
 environ.json
+untracked.json
+*.ipynb
+*.db
+s
+share
+spotify.json
+apple.json
+*.p8
