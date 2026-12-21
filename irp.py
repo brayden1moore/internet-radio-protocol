@@ -1836,18 +1836,23 @@ class Stream:
 
         elif self.name == 'Redux Radio':
             info = requests.get(self.info_link, timeout=TIMEOUT).json()
-            self.now_playing = extract_value(info, ['result','content','title'])
-            self.status = 'Live' if extract_value(info, ['result','content','originalOccurrenceId']) == extract_value(info, ['result','content','id']) else 'Re-Run'
-            desc = extract_value(info, ['result','content','description']) or {}
-            slug = ''.join(c.get('text', '') for p in desc.get('content', []) for c in p.get('content', [])).strip()
-            if time.time() - getattr(self, 'redux_sched_ts', 0) > 6 * 3600:
-                try:
-                    sched = requests.get('https://reduxrad.io/api/schedule', timeout=TIMEOUT).json()
-                    self.redux_sched = {s['showslug']: s.get('showimage') for s in sched.get('showschedule', [])}
-                    self.redux_sched_ts = time.time()
-                except Exception:
-                    pass
-            self.show_logo = getattr(self, 'redux_sched', {}).get(slug)
+            if extract_value(info, ['result','status']) == 'offAir':
+                self.now_playing = None
+                self.status = 'Offline'
+                self.show_logo = None
+            else:
+                self.now_playing = extract_value(info, ['result','content','title'])
+                self.status = 'Live' if extract_value(info, ['result','content','originalOccurrenceId']) == extract_value(info, ['result','content','id']) else 'Re-Run'
+                desc = extract_value(info, ['result','content','description']) or {}
+                slug = ''.join(c.get('text', '') for p in desc.get('content', []) for c in p.get('content', [])).strip()
+                if time.time() - getattr(self, 'redux_sched_ts', 0) > 6 * 3600:
+                    try:
+                        sched = requests.get('https://reduxrad.io/api/schedule', timeout=TIMEOUT).json()
+                        self.redux_sched = {s['showslug']: s.get('showimage') for s in sched.get('showschedule', [])}
+                        self.redux_sched_ts = time.time()
+                    except Exception:
+                        pass
+                self.show_logo = getattr(self, 'redux_sched', {}).get(slug)
 
         ### MARK: STATION LOGIC END
 
