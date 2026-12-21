@@ -1854,6 +1854,12 @@ class Stream:
                         pass
                 self.show_logo = getattr(self, 'redux_sched', {}).get(slug)
 
+        elif self.name == 'Radio Cazimi':
+            info = requests.get(self.info_link, timeout=TIMEOUT).json()
+            self.now_playing = extract_value(info, ['current','metadata','track_title'])
+            self.now_playing_artist = extract_value(info, ['current','metadata','artist_name'])
+            self.status = 'Live'
+
         ### MARK: STATION LOGIC END
 
     def set_last_updated(self):
@@ -3937,6 +3943,25 @@ Stream(
     hidden = False,
     song_basis = False,
     bmo_desc='Chicago-based radio and organizer channeling the sound and the feeling of the Midwest.'    
+),
+Stream(
+    name = 'Radio Cazimi',
+    logo = "https://internetradioprotocol.org/logos/cazimi.png",
+    location = 'Walyalup',
+    country = "AU",
+    lat =  -32.0556,
+    lon = 115.7480,
+    info_link = "https://stream.radiocazimi.com/api/live-info",
+    stream_link = 'https://stream.radiocazimi.com:8443/main.ogg',
+    main_link = 'https://radiocazimi.com/',
+    about = "Online community radio station based in Walyalup/Fremantle.",
+    support_link = 'https://checkout.square.site/merchant/MLFZHZYT1P2BZ/checkout/RWTVQQWFPE4R76HLERSG3GNK',
+    insta_link = 'https://www.instagram.com/radiocazimi/',
+    archive_link = 'https://soundcloud.com/radio-cazimi',
+    bandcamp_link = None,
+    hidden = False,
+    song_basis = False,
+    bmo_desc='Smooth Australian station selecting tracks from dub to new wave to funk that you will want to play for company.'    
 )
 
 
