@@ -1841,7 +1841,7 @@ class Stream:
         elif self.name == 'Redux Radio':
             info = requests.get(self.info_link, timeout=TIMEOUT).json()
             self.now_playing = extract_value(info, ['result','content','title'])
-            self.status = 'Live' if extract_value(info, ['result','content','originalOccurrenceId']) == extract_value(info, ['result','content','id']) else 'Rerun'
+            self.status = 'Live' if extract_value(info, ['result','content','originalOccurrenceId']) == extract_value(info, ['result','content','id']) else 'Re-Run'
        
         ### MARK: STATION LOGIC END
 
