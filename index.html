@@ -321,7 +321,7 @@
         <div id="shelves"></div>
 
         <div id="heard" hidden>
-            <div class="category-header">Songs we've heard</div>
+            <div class="category-header heard-header">Songs we've heard<span id="daily-links" hidden></span></div>
             <div id="heard-row"></div>
         </div>
         <div id="heard-menu" hidden></div>
@@ -2727,6 +2727,12 @@
         /* ---- songs we've heard ---- */
         #heard { margin-bottom: 20px; }   /* same as Recently played */
         #heard[hidden] { display: none; }
+        /* today's playlist links, right of the "Songs we've heard" title */
+        #daily-links { margin-left: auto; padding-right: 8px; display: flex; gap: 10px; align-items: center; }
+        #daily-links[hidden] { display: none; }
+        #daily-links .daily-label { opacity: 0.6; }
+        #daily-links a { color: inherit; text-decoration: underline; text-underline-offset: 2px; border-bottom: none; }
+        #daily-links a:hover { background: #FFFF00; color: #000; }
         #heard-row {
             display: flex; flex-wrap: nowrap; gap: 1px;            /* like the shows row */
             overflow-x: auto; overflow-y: hidden; padding: 8px 0 2px;
@@ -4098,7 +4104,7 @@
             
             const liveText = `${live + offline + rerun} of the world's most thoughtfully curated internet radio stations, meticulously tracked. `;
 
-            document.getElementById('shows-now').textContent = `Shows on now (${showsAdded})`;
+            document.getElementById('shows-now').textContent = `Shows on now`;
             const allHeader = document.getElementById('all-stations-header');
             if (allHeader) allHeader.textContent = `All stations (${live + offline + rerun})`;
             const hitsContainer = document.getElementById('hits');
@@ -6262,6 +6268,29 @@
                 })
                 .catch(() => {});
         }
+
+        // today's playlist (/dna/taste), linked next to the title
+        const TASTE_URL = DNA_URL.replace(/\/data$/, '/taste');
+        const dailyLinks = document.getElementById('daily-links');
+        function loadDaily() {
+            if (!dailyLinks) return;
+            const d = new Date();
+            const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            fetch(`${TASTE_URL}?date=${date}`)
+                .then(r => r.ok ? r.json() : null)
+                .then(t => {
+                    if (!t) return;
+                    const links = [];
+                    if (t.apple_url) links.push(`<a href="${esc(t.apple_url)}" target="_blank" rel="noopener">Apple Music</a>`);
+                    if (t.spotify_url) links.push(`<a href="${esc(t.spotify_url)}" target="_blank" rel="noopener">Spotify</a>`);
+                    if (!links.length) return;
+                    dailyLinks.innerHTML = `<span class="daily-label">Today's playlist</span>${links.join('')}`;
+                    dailyLinks.hidden = false;
+                })
+                .catch(() => {});
+        }
+        loadDaily();
+        setInterval(loadDaily, 30 * 60 * 1000);   // picks up the new day's playlist
 
         load();
         setTimeout(load, 4000);            // again once station logos have loaded
