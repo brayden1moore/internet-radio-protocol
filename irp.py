@@ -1772,8 +1772,6 @@ class Stream:
                 self.status = 'Re-Run'
 
         elif self.name == 'Radio Aparat':
-            # The site's own now-playing call (what its player polls): plain
-            # text like ": Artist - Title". No cookies or page scraping needed.
             response = requests.post(
                 "https://radioaparat.rs/wp-admin/admin-ajax.php",
                 data={"action": "now_playing_ajax"},
@@ -1840,6 +1838,11 @@ class Stream:
             self.listeners = extract_value(info, ['connections'])
             self.status = "Live"
 
+        elif self.name == 'Redux Radio':
+            info = requests.get(self.info_link, timeout=TIMEOUT).json()
+            self.now_playing = extract_value(info, ['result','content','title'])
+            self.status = 'Live' if extract_value(info, ['result','content','originalOccurrenceId']) == extract_value(info, ['result','content','id']) else 'Rerun'
+       
         ### MARK: STATION LOGIC END
 
     def set_last_updated(self):
@@ -1852,8 +1855,7 @@ class Stream:
             self.now_playing_subtitle,
         ]
 
-        # Skip a piece whose text is already in the line (an exact repeat, or a
-        # title that already ends in the show name, e.g. Radiocult replays).
+        # Skip a piece whose text is already in the line (an exact repeat, or a title that already ends in the show name, e.g. Radiocult replays).
         def _norm(x):
             return " ".join(html.unescape(str(x)).replace('\xa0', ' ').split()).lower()
         kept = []
@@ -3905,6 +3907,25 @@ Stream(
     hidden = False,
     song_basis = True,
     bmo_desc='A "World Famous" western radio station broadcasting locally in the San Joaquin Valley in California and globally across "the interwebs."'    
+),
+Stream(
+    name = 'Redux Radio',
+    logo = "https://internetradioprotocol.org/logos/redux.jpg",
+    location = 'Chicago',
+    country = "US",
+    lat =  41.8781,
+    lon = -87.6298,
+    info_link = "https://api.radiocult.fm/api/station/redux-731b6892/schedule/live",
+    stream_link = 'https://redux-731b6892.radiocult.fm/stream',
+    main_link = 'https://reduxrad.io',
+    about = "Redux is a radio signal humming throughout the tangled Midwestern grid. We choose radio after searching for more meaningful ways to connect through music and contribute to our local music culture. Above all, we value a radio host's ability to tell a story: injecting personality and providing context to the listening experience. A river is the dynamic form realized as all the watershed's disparate drops come together. By providing a gathering space for the Midwestern music scene, Redux channels the spirit of our community: flowing with and directing the local sound.",
+    support_link = 'https://ko-fi.com/reduxradio',
+    insta_link = 'https://www.instagram.com/reduxrad.io/',
+    archive_link = 'https://reduxrad.io/archive',
+    bandcamp_link = 'https://reduxradio.bandcamp.com/',
+    hidden = False,
+    song_basis = False,
+    bmo_desc='Chicago-based radio and organizer channeling the sound and the feeling of the Midwest.'    
 )
 
 
@@ -3930,7 +3951,8 @@ def get_mixtapes():
         'Slow Focus':['Ambient','Drone'],
         'Sweat':['Dance','World'],
         'The Pit':['Metal'],
-        'The Tube':['Post-Punk']
+        'The Tube':['Post-Punk'],
+        'Xmas Crackers':['Holiday']
     }
     
     streams = []
