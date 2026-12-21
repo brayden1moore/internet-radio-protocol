@@ -1411,12 +1411,8 @@ class Stream:
         elif self.name == '20ft Radio':
             info = requests.get(self.info_link, timeout=TIMEOUT).json()
             
-            if info['success'] == True:
-                self.now_playing = extract_value(info, ['result','content','title'])
-                self.status = 'Re-Run' if extract_value(info, ['result','status']) == 'defaultPlaylist' else 'Live'
-            else:
-                self.now_playing = None
-                self.status = 'Offline'
+            self.now_playing = extract_value(info, ['title'])
+            self.status = 'Live' if extract_value(info, ['status']) == 'live' else 'Re-Run'
 
             self.stream_check()
 
@@ -3345,7 +3341,7 @@ Stream(
         country = "UA",
         lat = 50.4500336,
         lon = 30.5241361,
-        info_link = "https://api.radiocult.fm/api/station/20ft%20Radio/schedule/live",
+        info_link = "https://20ftradio.net/api/now-playing",
         stream_link = 'https://20ft-radio.radiocult.fm/stream',
         main_link = 'https://20ftradio.net/',
         about = "Since 2017 we’ve been sharing music from DJs, selectors and artists from Ukraine and all over the world. Running by a small team of enthusiasts led by the idea of creating a platform for self-expression of those who are in love with music.",
