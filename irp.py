@@ -3967,7 +3967,7 @@ Stream(
         archive_link = None,
         hidden = False,
         song_basis = True,
-        bmo_desc="A fun mix of mega hits from the West with Serbian gems sprinkled in. Don't always trust what song it says is playing!"
+        bmo_desc="A fun mix of mega hits from the West with Serbian gems sprinkled in."
 )
 ,
 Stream(
