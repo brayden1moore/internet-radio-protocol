@@ -3453,7 +3453,7 @@ Stream(
 ),
 Stream(
         name = 'Zone Est Radio',
-        logo = "https://internetradioprotocol.org/logos/zest.jpg",
+        logo = "https://internetradioprotocol.org/logos/zest.jpeg",
         location = 'Strasbourg',
         country = "FR",
         lat = 48.584614,
