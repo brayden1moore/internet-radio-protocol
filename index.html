@@ -325,13 +325,14 @@
             <div id="heard-row"></div>
         </div>
 
-        <div id="added" hidden>
-            <div class="category-header">Recently added</div>
-            <div id="added-row"></div>
+        <!-- card shelves: Recently added, then the hand-picked ones (edited at /dna/admin) -->
+        <div id="shelf-stack" lang="en">   <!-- lang lets long titles hyphenate -->
+            <div id="added" class="card-shelf" hidden>
+                <div class="shelf-label">Recently added</div>
+                <div id="added-row" class="card-row"></div>
+            </div>
+            <div id="picked-shelves"></div>
         </div>
-
-        <!-- hand-picked shelves, edited at /dna/admin -->
-        <div id="picked-shelves"></div>
         <div id="heard-menu" hidden></div>
 
         <div id="all-stations-header" class="category-header">All stations</div>
@@ -2806,71 +2807,92 @@
         .dark #heard-menu a { color: #fff; }
         .dark #heard-menu a:hover { color: #000; }
 
-        /* ---- recently added: newest stations by their `added` date.
-           Full-bleed logo with the name, location and blurb on a dark fade,
-           like the Shows on now cards. ---- */
-        #added, .picked-shelf { margin-bottom: 20px; }
-        #added[hidden] { display: none; }
-        #added-row, .picked-row {
-            display: flex; flex-wrap: nowrap; gap: 1px;             /* = Shows on now */
-            overflow-x: auto; overflow-y: hidden; padding: 8px 0 2px;
+        /* ---- card shelves: Recently added + the hand-picked ones ----
+           The Otis grid: a logo tile is 2 columns wide, a station with show art on
+           air gets 4 (double width, same height) with its logo as a badge. Dense
+           flow back-fills gaps. Each shelf's label sits over its top-left corner. */
+        #shelf-stack { display: flex; flex-direction: column; gap: 20px; margin: 36px 0 20px; }
+        #picked-shelves { display: contents; }
+        .card-shelf { position: relative; }
+        .card-shelf[hidden] { display: none; }
+        .shelf-label {
+            position: absolute; top: 0; left: 0; z-index: 4; pointer-events: none;
+            padding: 3px 8px 4px 8px; background: #ffff00; color: #000;
+            font-family: 'Favorit'; font-size: 10pt; letter-spacing: -0.05em; line-height: 1.2;
+        }
+        /* one row that scrolls sideways; the label stays put over the left edge */
+        .card-row {
+            --u: 46px; --g: 8px;                       /* a logo tile = 2u + g = 100px, as Recently played */
+            display: grid; grid-auto-flow: column; grid-auto-columns: var(--u); gap: var(--g);
+            overflow-x: auto; overflow-y: hidden;
             scrollbar-width: none; -webkit-overflow-scrolling: touch;
         }
-        #added-row::-webkit-scrollbar, .picked-row::-webkit-scrollbar { display: none; }
-        .added-item {
-            --shelf-logo: 80px;
-            --added-size: calc(1.5 * (var(--shelf-logo) + 2px));   /* 1.5x a Recently played tile */
-            position: relative; flex: 0 0 auto;
-            width: var(--added-size); height: var(--added-size);
-            overflow: hidden; cursor: pointer; background-color: #000;
-            box-sizing: border-box;
-            border: 1px solid rgb(243, 243, 243);       /* = Recently played; keeps white logos visible */
+        .card-row::-webkit-scrollbar { display: none; }
+        .ptile {
+            grid-column: span 2; position: relative; min-width: 0;
+            display: flex; flex-direction: column; gap: 4px; cursor: pointer;
             user-select: none; -webkit-user-select: none;
-            animation: fadeIn 0.5s ease-out;
         }
-        .added-item:hover { opacity: 0.9; }
-        .added-logo { width: 100%; height: 100%; object-fit: cover; display: block; }
-        .dark .added-item { border-color: #1c1c1c; }
-        .added-overlay {
-            position: absolute; left: 0; right: 0; bottom: 0;
-            padding: 44px 12px 10px; color: #fff;
-            background: linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.7) 55%, transparent 100%);
+        .ptile.wide { grid-column: span 4; }
+        .ptile .art {
+            position: relative; display: block; width: 100%; height: calc(2 * var(--u) + var(--g));
+            background: rgb(243, 243, 243); overflow: hidden;
         }
-        .added-name {
-            font-family: 'Archivo SemiBold'; font-size: 13pt; line-height: 1.1;
-            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        .ptile .art > img {
+            width: 100%; height: 100%; object-fit: cover; display: block;
+            box-sizing: border-box; border: 1px solid rgb(243, 243, 243);   /* keeps white logos visible */
         }
-        .added-overlay .station-tag {
-            width: fit-content; max-width: 100%; margin: 5px 0; padding: 1px 4px;
-            font-size: 10px; white-space: nowrap;
+        .ptile .badge {
+            position: absolute; left: 8px; bottom: 8px; width: 25%; aspect-ratio: 1 / 1;
+            max-width: calc(var(--u) + var(--g) / 2); overflow: hidden; background: rgb(243, 243, 243);
         }
-        /* one line with ..., opens upward on hover (the overlay is pinned to the bottom) */
-        .added-desc {
-            font-family: 'Favorit'; font-size: 8pt; line-height: 1.3; opacity: 0.9;
-            display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;
-            max-height: 1.3em;
-            /* closing: shrink first, then go back to one line with "…" */
-            transition: max-height 0.1s cubic-bezier(0.4, 0, 0.2, 1), -webkit-line-clamp 0s linear 0.1s;
-            transition-behavior: allow-discrete;
+        .ptile .badge img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .ptile .play {
+            position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+            z-index: 2; pointer-events: none;
         }
-        .added-item:hover .added-desc {
-            -webkit-line-clamp: 6; max-height: 7.8em;
-            transition: max-height 0.1s cubic-bezier(0.4, 0, 0.2, 1), -webkit-line-clamp 0s;
+        .ptile .play svg { width: 46%; height: 46%; max-width: 72px; max-height: 72px; }
+        .ptile .nm-row { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+        .ptile .nm {
+            flex: 1; min-width: 0; white-space: nowrap; overflow: hidden;
+            font-family: 'Archivo Bold'; font-size: 10pt; letter-spacing: -0.02em; line-height: 1.2;   /* = song names */
+        }
+        .ptile .pinfo { flex: 0 0 auto; font-size: 9pt; opacity: 0; padding-right: 2px; }
+        .ptile .sub {
+            white-space: nowrap; overflow: hidden; margin-top: -3px;
+            font-family: 'Favorit'; font-size: 8pt; line-height: 1.3; opacity: 0.7;
+        }
+        .ptile.offline { opacity: 0.5; }
+        .ptile.playing { background-color: #FFFF00; color: #000; }
+        @media (hover: hover) {
+            .ptile:hover { background-color: #FFFF00; color: #000; }
+            .ptile:hover .play { display: flex; }
+            .ptile:hover .pinfo { opacity: 0.7; }
+            .ptile .pinfo:hover { opacity: 1; }
         }
         @media (min-aspect-ratio: 8/10) {
-            .added-item { --shelf-logo: 100px; }
-            .added-overlay { padding: 60px 16px 14px; }
-            .added-name { font-size: 16pt; }
-            .added-overlay .station-tag { margin: 6px 0; }
-            .added-desc { font-size: 9pt; }
+            .shelf-label { font-size: 12pt; }
+            .ptile .nm { font-size: 11pt; }
+            .ptile .sub { font-size: 9pt; }
         }
+        /* phones: columns sized so 8 fill the screen (4 logos, 2 shows, or 1 show + 2 logos in view) */
+        @media (max-aspect-ratio: 8/10) {
+            .card-shelf { container-type: inline-size; }
+            .card-row { --g: 6px; grid-auto-columns: calc((100cqw - 7 * var(--g)) / 8); }
+            .ptile .art { height: calc((100cqw - 7 * var(--g)) / 4 + var(--g)); }
+        }
+        .dark .shelf-label { background: #000; color: #fff; }
+        .dark .ptile { color: #fff; }
+        .dark .ptile .art, .dark .ptile .badge { background: var(--panel); }
+        .dark .ptile .art > img { border-color: #1c1c1c; }
+        .dark .ptile.playing, .dark .ptile:hover { color: #000; }
 
         /* ---- recently played shelf ---- */
         #shelves { margin-bottom: 20px; }
         .shelf[hidden] { display: none; }
         .shelf-header { justify-content: space-between; }
         .shelf-clear {
-            font-size: 9pt; opacity: 0.5; cursor: pointer; padding: 0 8px;
+            font-size: inherit; opacity: 0.6; cursor: pointer; padding: 0 8px;   /* = the Daily playlist label */
             user-select: none; -webkit-user-select: none;
         }
         .shelf-clear:hover { opacity: 1; }
@@ -6136,7 +6158,7 @@
         const audio = document.getElementById('player-audio');
         const current = document.getElementById('player').dataset.id;
         const on = audio && !audio.paused;
-        document.querySelectorAll('.shelf-tile').forEach(t =>
+        document.querySelectorAll('.shelf-tile, .ptile').forEach(t =>
             t.classList.toggle('playing', on && t.dataset.id === current));
     }
 
@@ -6179,35 +6201,79 @@
        Only stations with a bmoDesc. Click a card for the station's info modal. */
     const ADDED_MAX = 12;
 
-    // one card: full-bleed logo, name, location tag and blurb on a dark fade
-    function buildAddedCard(id) {
-        const s = info[id];
-        const loc = s.homeLocation || s.location || '';
-        const card = document.createElement('div');
-        card.className = 'added-item';
-        card.innerHTML = `
-            <img class="added-logo" loading="lazy" alt="">
-            <div class="added-overlay">
-                <div class="added-name"></div>
-                <div class="station-tag location-station-tag added-loc"></div>
-                <div class="added-desc"></div>
-            </div>`;
-        if (s.logo) card.querySelector('.added-logo').src = s.logo;
-        card.querySelector('.added-name').textContent = id;
-        const locEl = card.querySelector('.added-loc');
-        if (loc) locEl.textContent = loc; else locEl.remove();
-        const descEl = card.querySelector('.added-desc');
-        if (s.bmoDesc) descEl.textContent = decodeHtmlEntities(s.bmoDesc); else descEl.remove();
-        card.addEventListener('click', () => openModal(id));
-        return card;
+    // Otis-style tile: logo (2 columns), or show art (4 columns) with the logo as a badge
+    function buildPickTile(id) {
+        const t = document.createElement('div');
+        t.className = 'ptile';
+        t.dataset.id = id;
+        t.innerHTML = `
+            <span class="art"><span class="play"><svg viewBox="0 0 100 100" aria-hidden="true">
+                <polygon points="30,20 30,80 75,50" fill="white" stroke="black" stroke-width="2"/></svg></span></span>
+            <span class="nm-row"><span class="nm"></span><span class="pinfo" title="About this station">ⓘ</span></span>
+            <span class="sub"></span>`;
+        t.querySelector('.pinfo').addEventListener('click', e => { e.stopPropagation(); openModal(id); });
+        t.addEventListener('click', () => chooseStation(id));
+        return t;
     }
 
+    function updatePickTile(t) {
+        const id = t.dataset.id, s = info[id];
+        if (!s) return;
+        const show = s.status !== 'Offline' && s.showLogo && s.showLogo !== s.logo ? s.showLogo : null;
+        const art = t.querySelector('.art');
+        const key = `${show || ''}|${s.logo || ''}`;
+        if (art.dataset.key !== key) {          // swap images only when they change
+            art.dataset.key = key;
+            art.querySelectorAll(':scope > img, .badge').forEach(e => e.remove());
+            const play = art.querySelector('.play');
+            const eager = [...t.parentElement.children].indexOf(t) < 10;   // roughly what's in view
+            const logoImg = () => {
+                const i = document.createElement('img');
+                i.alt = ''; i.decoding = 'async'; i.loading = eager ? 'eager' : 'lazy';
+                if (s.logo) i.src = s.logo;
+                return i;
+            };
+            if (show) {
+                t.classList.add('wide');
+                const a = document.createElement('img');
+                a.alt = ''; a.decoding = 'async'; a.loading = eager ? 'eager' : 'lazy'; a.src = show;
+                const badge = document.createElement('span');
+                badge.className = 'badge';
+                badge.append(logoImg());
+                a.onerror = () => { t.classList.remove('wide'); badge.remove(); a.replaceWith(logoImg()); };
+                art.insertBefore(a, play); art.insertBefore(badge, play);
+            } else {
+                t.classList.remove('wide');
+                art.insertBefore(logoImg(), play);
+            }
+        }
+        shelfMarquee(t.querySelector('.nm'), id);
+        shelfMarquee(t.querySelector('.sub'), decodeHtmlEntities(s.bmoDesc || s.homeLocation || s.location || ''));   // the station's blurb, scrolling
+        t.classList.toggle('offline', s.status === 'Offline');
+    }
+
+    // keeps tiles in place between refreshes; only the station list changing rebuilds the order
     function fillCardRow(row, ids) {
         const sig = ids.join('|');
-        if (row.dataset.sig === sig) return;
-        row.dataset.sig = sig;
-        row.innerHTML = '';
-        ids.forEach(id => row.appendChild(buildAddedCard(id)));
+        if (row.dataset.sig !== sig) {
+            const existing = {};
+            row.querySelectorAll('.ptile').forEach(t => existing[t.dataset.id] = t);
+            ids.forEach(id => row.appendChild(existing[id] || buildPickTile(id)));
+            Object.keys(existing).forEach(id => { if (!ids.includes(id)) existing[id].remove(); });
+            row.dataset.sig = sig;
+        }
+        row.querySelectorAll('.ptile').forEach(updatePickTile);
+        syncShelfPlaying();
+        // a scroll measured before the web fonts load loops a few px off and visibly
+        // snaps back each cycle; measure again once they're in
+        if (document.fonts && document.fonts.status !== 'loaded' && !row._fontWait) {
+            row._fontWait = true;
+            document.fonts.ready.then(() => {
+                row._fontWait = false;
+                row.querySelectorAll('.ptile .nm, .ptile .sub').forEach(el => el._mqText = null);
+                row.querySelectorAll('.ptile').forEach(updatePickTile);
+            });
+        }
     }
 
     function renderRecentlyAdded() {
@@ -6228,7 +6294,9 @@
        "Our favorites", "Student radio", ... edited at /dna/admin. Same cards
        as Recently added, stations in the order they were set. */
     const SHELVES_URL = DNA_URL.replace(/\/data$/, '/shelves');
+    // last shelf list, so the shelves draw on load instead of after the fetch
     let pickedShelves = [];
+    try { pickedShelves = JSON.parse(localStorage.getItem('pickedShelves')) || []; } catch (e) {}
 
     function renderPickedShelves() {
         const root = document.getElementById('picked-shelves');
@@ -6242,17 +6310,17 @@
             if (!ids.length) { if (sec) sec.remove(); return; }
             if (!sec) {
                 sec = document.createElement('div');
-                sec.className = 'picked-shelf';
+                sec.className = 'picked-shelf card-shelf';
                 sec.dataset.shelf = key;
-                sec.innerHTML = `<div class="category-header"></div><div class="picked-row"></div>`;
+                sec.innerHTML = `<div class="shelf-label"></div><div class="card-row"></div>`;
             }
-            const header = sec.querySelector('.category-header');
+            const header = sec.querySelector('.shelf-label');
             if (header.textContent !== sh.title) header.textContent = sh.title;
             // move a section only when it is out of place: moving a node replays its fade-in
             const want = prev ? prev.nextElementSibling : root.firstElementChild;
             if (want !== sec) root.insertBefore(sec, want);
             prev = sec;
-            fillCardRow(sec.querySelector('.picked-row'), ids);
+            fillCardRow(sec.querySelector('.card-row'), ids);
             keep.add(key);
         });
         root.querySelectorAll('.picked-shelf').forEach(sec => { if (!keep.has(sec.dataset.shelf)) sec.remove(); });
@@ -6261,7 +6329,12 @@
     function loadPickedShelves() {
         fetch(`${SHELVES_URL}?cacheBust=${Math.random()}`)
             .then(r => r.json())
-            .then(list => { if (Array.isArray(list)) { pickedShelves = list; renderPickedShelves(); } })
+            .then(list => {
+                if (!Array.isArray(list)) return;
+                pickedShelves = list;
+                try { localStorage.setItem('pickedShelves', JSON.stringify(list)); } catch (e) {}
+                renderPickedShelves();
+            })
             .catch(() => {});
     }
     loadPickedShelves();
@@ -6276,7 +6349,7 @@
         window.addEventListener('resize', () => {
             clearTimeout(rt);
             rt = setTimeout(() => {
-                document.querySelectorAll('.shelf-name, .shelf-oneliner').forEach(el => el._mqText = null);
+                document.querySelectorAll('.shelf-name, .shelf-oneliner, .ptile .nm, .ptile .sub').forEach(el => el._mqText = null);
                 renderShelves();
             }, 200);
         });
