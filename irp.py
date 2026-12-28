@@ -1476,44 +1476,28 @@ class Stream:
                 self.now_playing = None
                 self.status = 'Offline'    
 
-        elif self.name == 'Zone EST Radio':
-            self.status = 'Live'
-            ws = create_connection(
-                self.info_link,
-                origin="https://radio.zest.radio",
-                header=[
-                    "User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-                    "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15",
-                    "Pragma: no-cache",
-                    "Cache-Control: no-cache",
-                ],
-                timeout=timeout,
-            )
+        elif self.name == 'Zone Est Radio':
+            info = requests.get(self.info_link, timeout=TIMEOUT).json()
+            is_live = extract_value(info, ['live', 'is_live']) == True
+            streamer = (extract_value(info, ['live', 'streamer_name']) or '').strip()
+            song = extract_value(info, ['now_playing', 'song']) or {}
+            title = (song.get('title') or '').strip()
+            artist = (song.get('artist') or '').strip()
 
-            try:
-                ws.send(json.dumps({"subs": {"station:zest_radio": {"recover": True}}}))
-                received = False
-                while received == False:
-                    raw = ws.recv()
-                    if raw.strip() in ("", "{}"):     
-                        continue
-                    msg = json.loads(raw)
+            if is_live and streamer:
+                show, _, host = streamer.partition(' - ')
+                self.now_playing = show.strip()
+                self.now_playing_subtitle = host.strip() or None
+            elif title:
+                self.now_playing = f"{title} by {artist}" if artist else title
+            else:
+                self.now_playing = None
 
-                    pub = msg.get("pub")
-                    if pub is None:
-                        pubs = (msg.get("connect", {})
-                                .get("subs", {})
-                                .get("station:zest_radio", {})
-                                .get("publications", []))
-                        pub = pubs[0] if pubs else None
-                    if pub is None:
-                        continue
-
-                    self.now_playing = pub["data"]["np"]["now_playing"]["song"]["title"] + ' by ' + pub["data"]["np"]["now_playing"]["song"]["artist"]
-                    self.status = 'Live' if pub['data']['np']['live']['is_live'] == True else 'Re-Run'
-                    received = True
-            finally:
-                 ws.close()    
+            self.listeners = extract_value(info, ['listeners', 'total'])
+            if self.now_playing:
+                self.status = 'Live' if is_live else 'Re-Run'
+            else:
+                self.status = 'Offline'
 
         elif self.name == 'Depa Radio':
             info = requests.get(self.info_link, timeout=TIMEOUT).json()
@@ -3458,7 +3442,7 @@ Stream(
         country = "FR",
         lat = 48.584614,
         lon = 7.7507127,
-        info_link = "wss://radio.zest.radio/api/live/nowplaying/websocket",
+        info_link = "https://radio.zest.radio/api/nowplaying/zest_radio",
         stream_link = 'https://radio.zest.radio/radio/8000/radio.mp3',
         main_link = 'https://zest.radio',
         about = "Zone Est Radio est une association et une webradio strasbourgeoise née en 2018 d'une volonté de rassembler les acteur·ices de la scène électronique locale.",
