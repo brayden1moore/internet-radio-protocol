@@ -324,6 +324,14 @@
             <div class="category-header heard-header">Songs we've heard<span id="daily-links" hidden></span></div>
             <div id="heard-row"></div>
         </div>
+
+        <div id="added" hidden>
+            <div class="category-header">Recently added</div>
+            <div id="added-row"></div>
+        </div>
+
+        <!-- hand-picked shelves, edited at /dna/admin -->
+        <div id="picked-shelves"></div>
         <div id="heard-menu" hidden></div>
 
         <div id="all-stations-header" class="category-header">All stations</div>
@@ -2797,6 +2805,58 @@
         .dark #heard-menu { background: rgba(0, 0, 0, 0.4); border-color: var(--line); }
         .dark #heard-menu a { color: #fff; }
         .dark #heard-menu a:hover { color: #000; }
+
+        /* ---- recently added: newest stations by their `added` date.
+           Full-bleed logo with the name, location and blurb on a dark fade,
+           like the Shows on now cards. ---- */
+        #added, .picked-shelf { margin-bottom: 20px; }
+        #added[hidden] { display: none; }
+        #added-row, .picked-row {
+            display: flex; flex-wrap: nowrap; gap: 1px;             /* = Shows on now */
+            overflow-x: auto; overflow-y: hidden; padding: 8px 0 2px;
+            scrollbar-width: none; -webkit-overflow-scrolling: touch;
+        }
+        #added-row::-webkit-scrollbar, .picked-row::-webkit-scrollbar { display: none; }
+        .added-item {
+            --shelf-logo: 80px;
+            /* two Recently played tiles, each with its 10px gap, less this row's 1px gap,
+               so every card lines up with every second Recently played tile */
+            --added-size: calc(2 * (var(--shelf-logo) + 2px + 10px) - 1px);
+            position: relative; flex: 0 0 auto;
+            width: var(--added-size); height: var(--added-size);
+            overflow: hidden; cursor: pointer; background-color: #000;
+            box-sizing: border-box;
+            border: 1px solid rgb(243, 243, 243);       /* = Recently played; keeps white logos visible */
+            user-select: none; -webkit-user-select: none;
+            animation: fadeIn 0.5s ease-out;
+        }
+        .added-item:hover { opacity: 0.9; }
+        .added-logo { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .dark .added-item { border-color: #1c1c1c; }
+        .added-overlay {
+            position: absolute; left: 0; right: 0; bottom: 0;
+            padding: 44px 12px 10px; color: #fff;
+            background: linear-gradient(to top, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.7) 55%, transparent 100%);
+        }
+        .added-name {
+            font-family: 'Archivo SemiBold'; font-size: 13pt; line-height: 1.1;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .added-overlay .station-tag {
+            width: fit-content; max-width: 100%; margin: 5px 0; padding: 1px 4px;
+            font-size: 10px; white-space: nowrap;
+        }
+        .added-desc {
+            font-family: 'Favorit'; font-size: 8pt; line-height: 1.3; opacity: 0.9;
+            display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+        }
+        @media (min-aspect-ratio: 8/10) {
+            .added-item { --shelf-logo: 100px; }
+            .added-overlay { padding: 60px 16px 14px; }
+            .added-name { font-size: 16pt; }
+            .added-overlay .station-tag { margin: 6px 0; }
+            .added-desc { font-size: 9pt; -webkit-line-clamp: 3; }
+        }
 
         /* ---- recently played shelf ---- */
         #shelves { margin-bottom: 20px; }
@@ -6104,7 +6164,96 @@
         }
         row.querySelectorAll('.shelf-tile').forEach(updateShelfTile);
         syncShelfPlaying();
+        renderRecentlyAdded();
     }
+
+    /* ================= RECENTLY ADDED =================
+       The 12 newest visible stations by their `added` date (set in irp.py).
+       Only stations with a bmoDesc. Click a card for the station's info modal. */
+    const ADDED_MAX = 12;
+
+    // one card: full-bleed logo, name, location tag and blurb on a dark fade
+    function buildAddedCard(id) {
+        const s = info[id];
+        const loc = s.homeLocation || s.location || '';
+        const card = document.createElement('div');
+        card.className = 'added-item';
+        card.innerHTML = `
+            <img class="added-logo" loading="lazy" alt="">
+            <div class="added-overlay">
+                <div class="added-name"></div>
+                <div class="station-tag location-station-tag added-loc"></div>
+                <div class="added-desc"></div>
+            </div>`;
+        if (s.logo) card.querySelector('.added-logo').src = s.logo;
+        card.querySelector('.added-name').textContent = id;
+        const locEl = card.querySelector('.added-loc');
+        if (loc) locEl.textContent = loc; else locEl.remove();
+        const descEl = card.querySelector('.added-desc');
+        if (s.bmoDesc) descEl.textContent = decodeHtmlEntities(s.bmoDesc); else descEl.remove();
+        card.addEventListener('click', () => openModal(id));
+        return card;
+    }
+
+    function fillCardRow(row, ids) {
+        const sig = ids.join('|');
+        if (row.dataset.sig === sig) return;
+        row.dataset.sig = sig;
+        row.innerHTML = '';
+        ids.forEach(id => row.appendChild(buildAddedCard(id)));
+    }
+
+    function renderRecentlyAdded() {
+        const section = document.getElementById('added');
+        const row = document.getElementById('added-row');
+        if (!section || !row || !info) return;
+
+        const ids = Object.keys(info)
+            .filter(id => info[id] && info[id].added && info[id].bmoDesc && !info[id].hidden)
+            .sort((a, b) => info[b].added.localeCompare(info[a].added))
+            .slice(0, ADDED_MAX);
+        section.hidden = ids.length === 0;
+        fillCardRow(row, ids);
+        renderPickedShelves();
+    }
+
+    /* ================= HAND-PICKED SHELVES =================
+       "Our favorites", "Student radio", ... edited at /dna/admin. Same cards
+       as Recently added, stations in the order they were set. */
+    const SHELVES_URL = DNA_URL.replace(/\/data$/, '/shelves');
+    let pickedShelves = [];
+
+    function renderPickedShelves() {
+        const root = document.getElementById('picked-shelves');
+        if (!root || !info) return;
+        const keep = new Set();
+        pickedShelves.forEach(sh => {
+            const ids = (sh.stations || []).filter(id => info[id] && !info[id].hidden);
+            const key = String(sh.id);
+            let sec = root.querySelector(`.picked-shelf[data-shelf="${key}"]`);
+            if (!ids.length) { if (sec) sec.remove(); return; }
+            if (!sec) {
+                sec = document.createElement('div');
+                sec.className = 'picked-shelf';
+                sec.dataset.shelf = key;
+                sec.innerHTML = `<div class="category-header"></div><div class="picked-row"></div>`;
+            }
+            sec.querySelector('.category-header').textContent = sh.title;
+            root.appendChild(sec);   // appending keeps the admin page's order
+            fillCardRow(sec.querySelector('.picked-row'), ids);
+            keep.add(key);
+        });
+        root.querySelectorAll('.picked-shelf').forEach(sec => { if (!keep.has(sec.dataset.shelf)) sec.remove(); });
+    }
+
+    function loadPickedShelves() {
+        fetch(`${SHELVES_URL}?cacheBust=${Math.random()}`)
+            .then(r => r.json())
+            .then(list => { if (Array.isArray(list)) { pickedShelves = list; renderPickedShelves(); } })
+            .catch(() => {});
+    }
+    loadPickedShelves();
+    setInterval(loadPickedShelves, 5 * 60 * 1000);
 
     (function initShelves() {
         const audio = document.getElementById('player-audio');

@@ -2898,4 +2898,270 @@ def dna_taste_publish():
                     "spotify_url": row and row[0], "spotify_has": row and row[1]})
 
 
+
+# ---------------------------------------------------------------- shelves
+#
+# Hand-picked rows on the site ("Our favorites", "Student radio", ...), edited
+# at /dna/admin with spotify.json's admin_key. A station can sit on any number
+# of shelves. The site reads GET /dna/shelves; the admin page saves the whole
+# list at once with POST /dna/shelves.
+
+SHELF_SEED = [
+    ("Our favorites", []),
+    ("Student radio", ["CKUT", "KUSF", "WNYU", "KALX", "WKCR", "WCFM"]),
+    ("Experimental picks", []),
+    ("Typically not electronic", []),
+]
+
+
+def _shelves_ensure(conn):
+    import json
+    existed = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='shelves'").fetchone()
+    conn.execute("CREATE TABLE IF NOT EXISTS shelves ("
+                 "id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, "
+                 "position INTEGER NOT NULL, visible INTEGER NOT NULL DEFAULT 1, "
+                 "stations TEXT NOT NULL DEFAULT '[]')")
+    if not existed:   # seed once, when the table is first made
+        for i, (title, stations) in enumerate(SHELF_SEED):
+            conn.execute("INSERT INTO shelves (title, position, visible, stations) VALUES (?, ?, 1, ?)",
+                         (title, i, json.dumps(stations)))
+    conn.commit()
+
+
+def _shelves_load(conn, include_hidden=False):
+    import json
+    _shelves_ensure(conn)
+    out = []
+    for r in conn.execute("SELECT id, title, position, visible, stations FROM shelves ORDER BY position, id"):
+        try:
+            stations = [x for x in json.loads(r["stations"]) if isinstance(x, str)]
+        except Exception:
+            stations = []
+        if not include_hidden and (not r["visible"] or not stations):
+            continue
+        out.append({"id": r["id"], "title": r["title"], "visible": bool(r["visible"]), "stations": stations})
+    return out
+
+
+@app.route("/dna/shelves", methods=["GET", "POST", "OPTIONS"])
+def dna_shelves():
+    """GET: visible, non-empty shelves in order (all of them, hidden and empty
+    too, with ?all=1 and a valid X-Admin-Key). POST: replace every shelf with
+    the JSON list sent, [{title, visible, stations: [name, ...]}, ...]."""
+    import json
+    if request.method == "OPTIONS":
+        resp = app.make_response(("", 204))
+    elif request.method == "POST":
+        if not _admin_ok(request.headers.get("X-Admin-Key", "")):
+            resp = jsonify({"error": "bad key"}); resp.status_code = 403
+        else:
+            body = request.get_json(silent=True)
+            if not isinstance(body, list):
+                resp = jsonify({"error": "expected a list of shelves"}); resp.status_code = 400
+            else:
+                clean = []
+                for sh in body[:50]:
+                    title = str((sh or {}).get("title", "")).strip()[:80]
+                    if not title:
+                        continue
+                    stations, seen = [], set()
+                    for x in (sh.get("stations") or [])[:100]:
+                        x = str(x).strip()
+                        if x and x not in seen:
+                            seen.add(x); stations.append(x)
+                    clean.append((title, 1 if sh.get("visible", True) else 0, stations))
+                conn = _conn()
+                try:
+                    _shelves_ensure(conn)
+                    with conn:
+                        conn.execute("DELETE FROM shelves")
+                        for i, (title, vis, stations) in enumerate(clean):
+                            conn.execute("INSERT INTO shelves (title, position, visible, stations) VALUES (?, ?, ?, ?)",
+                                         (title, i, vis, json.dumps(stations)))
+                    resp = jsonify(_shelves_load(conn, include_hidden=True))
+                finally:
+                    conn.close()
+    else:
+        everything = request.args.get("all") == "1"
+        if everything and not _admin_ok(request.headers.get("X-Admin-Key", "")):
+            resp = jsonify({"error": "bad key"}); resp.status_code = 403
+        else:
+            conn = _conn()
+            try:
+                resp = jsonify(_shelves_load(conn, include_hidden=everything))
+            finally:
+                conn.close()
+    resp.headers["Access-Control-Allow-Origin"] = "*"
+    resp.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Admin-Key"
+    resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.route("/dna/admin")
+def dna_admin():
+    return Response(ADMIN_PAGE, mimetype="text/html")
+
+
+ADMIN_PAGE = """<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>One Radio admin</title>
+<style>
+@font-face{font-family:"Archivo SemiBold";src:url("https://one.radio/assets/Archivo-SemiBold.ttf") format("truetype");}
+@font-face{font-family:"Archivo Light";src:url("https://one.radio/assets/Archivo-Light.ttf") format("truetype");}
+*{box-sizing:border-box}
+body{margin:0;padding:24px;background:#fff;color:#111;font:14px/1.4 "Archivo Light",system-ui,sans-serif;letter-spacing:-0.03em;max-width:980px}
+h1{font-family:"Archivo SemiBold";font-size:22pt;margin:0 0 4px}
+p.note{margin:0 0 18px;color:#666}
+button{font:inherit;border:1px solid #ddd;background:#f3f3f3;padding:6px 10px;cursor:pointer}
+button:hover{background:#ffff00}
+button.primary{background:#111;color:#fff;border-color:#111}
+button.primary:hover{background:#ffff00;color:#000}
+input[type=text],input[type=password]{font:inherit;border:1px solid #ddd;padding:6px 8px;background:#fff}
+#bar{display:flex;gap:8px;align-items:center;margin-bottom:18px;flex-wrap:wrap;position:sticky;top:0;background:#fff;padding:8px 0;z-index:5}
+#status{color:#666}
+.shelf{border:1px solid #e5e5e5;margin-bottom:14px;background:#fff}
+.shelf.dragging{opacity:.4}
+.shelf-head{display:flex;gap:8px;align-items:center;padding:8px;background:#f3f3f3;cursor:grab}
+.shelf-head .title{flex:1;font-family:"Archivo SemiBold";font-size:13pt;border-color:transparent;background:transparent}
+.shelf-head .title:focus{border-color:#ddd;background:#fff}
+.shelf-head label{display:flex;gap:4px;align-items:center;white-space:nowrap}
+.shelf.off .chips{opacity:.45}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:10px;min-height:56px}
+.chip{display:flex;align-items:center;gap:6px;padding:3px 6px 3px 3px;background:#f3f3f3;cursor:grab;user-select:none}
+.chip img{width:36px;height:36px;object-fit:cover;display:block;border:1px solid #e5e5e5}
+.chip .x{border:none;background:none;padding:0 2px;color:#999}
+.chip .x:hover{background:none;color:#000}
+.chip.missing{background:#ffe0e0}
+.chip.dragging{opacity:.4}
+.add{display:flex;gap:6px;padding:0 10px 10px}
+.add input{flex:1}
+#login{display:flex;gap:8px;align-items:center}
+</style></head><body>
+<h1>Shelves</h1>
+<p class="note">Drag shelves and stations to reorder. Hidden or empty shelves stay off the site. Save to publish.</p>
+<div id="login"><input id="key" type="password" placeholder="Admin key"><button id="go" class="primary">Open</button><span id="loginmsg"></span></div>
+<div id="app" hidden>
+  <div id="bar"><button id="save" class="primary">Save</button><button id="new">New shelf</button><span id="status"></span></div>
+  <div id="list"></div>
+</div>
+<datalist id="stations"></datalist>
+<script>
+let KEY = localStorage.getItem('oneradio-admin-key') || '';
+let stations = {};   // name -> info entry
+let shelves = [];
+let dirty = false;
+const $ = s => document.querySelector(s);
+document.getElementById('key').value = KEY;
+
+function setStatus(t){ $('#status').textContent = t; }
+function markDirty(){ dirty = true; setStatus('Unsaved changes'); }
+window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+async function open_(){
+  KEY = $('#key').value.trim();
+  const r = await fetch('/dna/shelves?all=1', {headers: {'X-Admin-Key': KEY}});
+  if (!r.ok) { $('#loginmsg').textContent = 'Wrong key'; return; }
+  localStorage.setItem('oneradio-admin-key', KEY);
+  shelves = await r.json();
+  try { stations = await (await fetch('/info?cacheBust=' + Math.random())).json(); } catch (e) { stations = {}; }
+  $('#stations').innerHTML = Object.keys(stations).sort((a,b)=>a.localeCompare(b))
+    .map(n => `<option value="${n.replace(/"/g,'&quot;')}">`).join('');
+  $('#login').hidden = true; $('#app').hidden = false;
+  render(); setStatus('');
+}
+$('#go').onclick = open_;
+$('#key').addEventListener('keydown', e => { if (e.key === 'Enter') open_(); });
+if (KEY) open_();
+
+function chip(name, sh){
+  const st = stations[name];
+  const c = document.createElement('div');
+  c.className = 'chip' + (st ? '' : ' missing'); c.draggable = true; c.dataset.name = name;
+  c.title = st ? (st.hidden ? 'Hidden on the site' : name) : 'Not in /info';
+  c.innerHTML = `<img alt=""><span></span><button class="x" title="Remove">✕</button>`;
+  if (st && st.logo) c.querySelector('img').src = st.logo; else c.querySelector('img').remove();
+  c.querySelector('span').textContent = name + (st && st.hidden ? ' (hidden)' : '');
+  c.querySelector('.x').onclick = () => { sh.stations = sh.stations.filter(x => x !== name); markDirty(); render(); };
+  c.addEventListener('dragstart', e => { e.stopPropagation(); c.classList.add('dragging'); dragChip = {name, from: sh}; });
+  c.addEventListener('dragend', () => c.classList.remove('dragging'));
+  return c;
+}
+
+let dragChip = null, dragShelf = null;
+
+function render(){
+  const list = $('#list'); list.innerHTML = '';
+  shelves.forEach((sh, i) => {
+    const el = document.createElement('div');
+    el.className = 'shelf' + (sh.visible ? '' : ' off');
+    el.innerHTML = `
+      <div class="shelf-head" draggable="true">
+        <input class="title" type="text">
+        <label><input type="checkbox" class="vis"> On site</label>
+        <button class="del">Delete</button>
+      </div>
+      <div class="chips"></div>
+      <div class="add"><input type="text" list="stations" placeholder="Add a station"><button>Add</button></div>`;
+    const t = el.querySelector('.title'); t.value = sh.title;
+    t.oninput = () => { sh.title = t.value; markDirty(); };
+    const v = el.querySelector('.vis'); v.checked = sh.visible;
+    v.onchange = () => { sh.visible = v.checked; markDirty(); render(); };
+    el.querySelector('.del').onclick = () => {
+      if (!confirm(`Delete "${sh.title}"? It goes away for good once you save.`)) return;
+      shelves.splice(i, 1); markDirty(); render(); };
+    const chips = el.querySelector('.chips');
+    sh.stations.forEach(n => chips.appendChild(chip(n, sh)));
+    chips.addEventListener('dragover', e => { if (dragChip) e.preventDefault(); });
+    chips.addEventListener('drop', e => {
+      if (!dragChip) return; e.preventDefault();
+      const target = e.target.closest('.chip');
+      dragChip.from.stations = dragChip.from.stations.filter(x => x !== dragChip.name);
+      sh.stations = sh.stations.filter(x => x !== dragChip.name);
+      let idx = sh.stations.length;
+      if (target && target.dataset.name !== dragChip.name) {
+        idx = sh.stations.indexOf(target.dataset.name);
+        const r = target.getBoundingClientRect();
+        if (e.clientX > r.left + r.width / 2) idx += 1;
+      }
+      sh.stations.splice(idx, 0, dragChip.name); dragChip = null; markDirty(); render();
+    });
+    const inp = el.querySelector('.add input'), addBtn = el.querySelector('.add button');
+    const add = () => {
+      const n = inp.value.trim(); if (!n) return;
+      const match = Object.keys(stations).find(k => k.toLowerCase() === n.toLowerCase()) || n;
+      if (!sh.stations.includes(match)) { sh.stations.push(match); markDirty(); }
+      render();
+      const again = document.querySelectorAll('.shelf')[i].querySelector('.add input'); again.focus();
+    };
+    addBtn.onclick = add; inp.addEventListener('keydown', e => { if (e.key === 'Enter') add(); });
+    const head = el.querySelector('.shelf-head');
+    head.addEventListener('dragstart', e => { if (e.target !== head) return; dragShelf = i; el.classList.add('dragging'); });
+    head.addEventListener('dragend', () => el.classList.remove('dragging'));
+    el.addEventListener('dragover', e => { if (dragShelf !== null) e.preventDefault(); });
+    el.addEventListener('drop', e => {
+      if (dragShelf === null) return; e.preventDefault();
+      const moved = shelves.splice(dragShelf, 1)[0]; shelves.splice(i, 0, moved);
+      dragShelf = null; markDirty(); render();
+    });
+    list.appendChild(el);
+  });
+}
+
+$('#new').onclick = () => { shelves.push({title: 'New shelf', visible: false, stations: []}); markDirty(); render();
+  const all = document.querySelectorAll('.shelf .title'); const last = all[all.length - 1]; last.focus(); last.select(); };
+
+$('#save').onclick = async () => {
+  setStatus('Saving…');
+  const r = await fetch('/dna/shelves', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Admin-Key': KEY},
+    body: JSON.stringify(shelves.map(s => ({title: s.title, visible: s.visible, stations: s.stations})))});
+  if (!r.ok) { setStatus('Save failed (' + r.status + ')'); return; }
+  shelves = await r.json(); dirty = false; render();
+  setStatus('Saved ' + new Date().toLocaleTimeString());
+};
+</script></body></html>
+"""
+
 ensure_indexes()

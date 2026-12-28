@@ -131,7 +131,8 @@ def send_email(stations, to_review):
     msg = MIMEMultipart()
     msg['From'] = 'brayden@braydenmoore.com'
     msg['To'] = 'brayden@braydenmoore.com'
-    msg['Subject'] = f'Review {stations}'
+    count = len(to_review) if isinstance(to_review, dict) else 1   # /info down counts as 1
+    msg['Subject'] = f'({count}) Review {stations}'
     msg.attach(MIMEText(pprint.pformat(to_review).replace("},","\n\n").replace(": {","\n").replace('{','').replace('}','').replace("'",'').replace('-nowPlaying: ','')))
     try:
         with open('environ.json','r') as f:
