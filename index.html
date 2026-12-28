@@ -2819,9 +2819,7 @@
         #added-row::-webkit-scrollbar, .picked-row::-webkit-scrollbar { display: none; }
         .added-item {
             --shelf-logo: 80px;
-            /* two Recently played tiles, each with its 10px gap, less this row's 1px gap,
-               so every card lines up with every second Recently played tile */
-            --added-size: calc(2 * (var(--shelf-logo) + 2px + 10px) - 1px);
+            --added-size: calc(1.5 * (var(--shelf-logo) + 2px));   /* 1.5x a Recently played tile */
             position: relative; flex: 0 0 auto;
             width: var(--added-size); height: var(--added-size);
             overflow: hidden; cursor: pointer; background-color: #000;
@@ -2846,16 +2844,25 @@
             width: fit-content; max-width: 100%; margin: 5px 0; padding: 1px 4px;
             font-size: 10px; white-space: nowrap;
         }
+        /* one line with ..., opens upward on hover (the overlay is pinned to the bottom) */
         .added-desc {
             font-family: 'Favorit'; font-size: 8pt; line-height: 1.3; opacity: 0.9;
-            display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+            display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;
+            max-height: 1.3em;
+            /* closing: shrink first, then go back to one line with "…" */
+            transition: max-height 0.1s cubic-bezier(0.4, 0, 0.2, 1), -webkit-line-clamp 0s linear 0.1s;
+            transition-behavior: allow-discrete;
+        }
+        .added-item:hover .added-desc {
+            -webkit-line-clamp: 6; max-height: 7.8em;
+            transition: max-height 0.1s cubic-bezier(0.4, 0, 0.2, 1), -webkit-line-clamp 0s;
         }
         @media (min-aspect-ratio: 8/10) {
             .added-item { --shelf-logo: 100px; }
             .added-overlay { padding: 60px 16px 14px; }
             .added-name { font-size: 16pt; }
             .added-overlay .station-tag { margin: 6px 0; }
-            .added-desc { font-size: 9pt; -webkit-line-clamp: 3; }
+            .added-desc { font-size: 9pt; }
         }
 
         /* ---- recently played shelf ---- */
@@ -6227,8 +6234,9 @@
         const root = document.getElementById('picked-shelves');
         if (!root || !info) return;
         const keep = new Set();
+        let prev = null;
         pickedShelves.forEach(sh => {
-            const ids = (sh.stations || []).filter(id => info[id] && !info[id].hidden);
+            const ids = (sh.stations || []).filter(id => info[id] && info[id].bmoDesc && !info[id].hidden);
             const key = String(sh.id);
             let sec = root.querySelector(`.picked-shelf[data-shelf="${key}"]`);
             if (!ids.length) { if (sec) sec.remove(); return; }
@@ -6238,8 +6246,12 @@
                 sec.dataset.shelf = key;
                 sec.innerHTML = `<div class="category-header"></div><div class="picked-row"></div>`;
             }
-            sec.querySelector('.category-header').textContent = sh.title;
-            root.appendChild(sec);   // appending keeps the admin page's order
+            const header = sec.querySelector('.category-header');
+            if (header.textContent !== sh.title) header.textContent = sh.title;
+            // move a section only when it is out of place: moving a node replays its fade-in
+            const want = prev ? prev.nextElementSibling : root.firstElementChild;
+            if (want !== sec) root.insertBefore(sec, want);
+            prev = sec;
             fillCardRow(sec.querySelector('.picked-row'), ids);
             keep.add(key);
         });
