@@ -2920,11 +2920,20 @@ def _shelves_ensure(conn):
     conn.execute("CREATE TABLE IF NOT EXISTS shelves ("
                  "id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, "
                  "position INTEGER NOT NULL, visible INTEGER NOT NULL DEFAULT 1, "
-                 "stations TEXT NOT NULL DEFAULT '[]')")
+                 "stations TEXT NOT NULL DEFAULT '[]', auto TEXT)")
+    # older tables: add the `auto` column (automatic shelves, like Recently added)
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(shelves)")}
+    if "auto" not in cols:
+        conn.execute("ALTER TABLE shelves ADD COLUMN auto TEXT")
     if not existed:   # seed once, when the table is first made
         for i, (title, stations) in enumerate(SHELF_SEED):
             conn.execute("INSERT INTO shelves (title, position, visible, stations) VALUES (?, ?, 1, ?)",
                          (title, i, json.dumps(stations)))
+    # Recently added always has a row: the site fills it from `added` dates,
+    # the admin page only turns it on/off, renames and moves it
+    if not conn.execute("SELECT 1 FROM shelves WHERE auto = 'recent'").fetchone():
+        conn.execute("INSERT INTO shelves (title, position, visible, stations, auto) "
+                     "VALUES ('Recently added', -1, 1, '[]', 'recent')")
     conn.commit()
 
 
@@ -2932,14 +2941,17 @@ def _shelves_load(conn, include_hidden=False):
     import json
     _shelves_ensure(conn)
     out = []
-    for r in conn.execute("SELECT id, title, position, visible, stations FROM shelves ORDER BY position, id"):
+    for r in conn.execute("SELECT id, title, position, visible, stations, auto FROM shelves ORDER BY position, id"):
         try:
             stations = [x for x in json.loads(r["stations"]) if isinstance(x, str)]
         except Exception:
             stations = []
-        if not include_hidden and (not r["visible"] or not stations):
+        if not include_hidden and (not r["visible"] or (not stations and not r["auto"])):
             continue
-        out.append({"id": r["id"], "title": r["title"], "visible": bool(r["visible"]), "stations": stations})
+        item = {"id": r["id"], "title": r["title"], "visible": bool(r["visible"]), "stations": stations}
+        if r["auto"]:
+            item["auto"] = r["auto"]
+        out.append(item)
     return out
 
 
@@ -2969,15 +2981,21 @@ def dna_shelves():
                         x = str(x).strip()
                         if x and x not in seen:
                             seen.add(x); stations.append(x)
-                    clean.append((title, 1 if sh.get("visible", True) else 0, stations))
+                    auto = "recent" if sh.get("auto") == "recent" else None
+                    if auto:
+                        if any(c[3] == auto for c in clean):
+                            continue          # only one Recently added
+                        stations = []
+                    clean.append((title, 1 if sh.get("visible", True) else 0, stations, auto))
                 conn = _conn()
                 try:
                     _shelves_ensure(conn)
                     with conn:
                         conn.execute("DELETE FROM shelves")
-                        for i, (title, vis, stations) in enumerate(clean):
-                            conn.execute("INSERT INTO shelves (title, position, visible, stations) VALUES (?, ?, ?, ?)",
-                                         (title, i, vis, json.dumps(stations)))
+                        for i, (title, vis, stations, auto) in enumerate(clean):
+                            conn.execute("INSERT INTO shelves (title, position, visible, stations, auto) VALUES (?, ?, ?, ?, ?)",
+                                         (title, i, vis, json.dumps(stations), auto))
+                    _shelves_ensure(conn)     # puts Recently added back if a save left it out
                     resp = jsonify(_shelves_load(conn, include_hidden=True))
                 finally:
                     conn.close()
@@ -3037,6 +3055,7 @@ input[type=text],input[type=password]{font:inherit;border:1px solid #ddd;padding
 .chip.missing{background:#ffe0e0}
 .chip.dragging{opacity:.4}
 .add{display:flex;gap:6px;padding:0 10px 10px}
+.autonote{color:#666;align-self:center}
 .add input{flex:1}
 #login{display:flex;gap:8px;align-items:center}
 </style></head><body>
@@ -3095,7 +3114,7 @@ function render(){
   const list = $('#list'); list.innerHTML = '';
   shelves.forEach((sh, i) => {
     const el = document.createElement('div');
-    el.className = 'shelf' + (sh.visible ? '' : ' off');
+    el.className = 'shelf' + (sh.visible ? '' : ' off') + (sh.auto ? ' auto' : '');
     el.innerHTML = `
       <div class="shelf-head" draggable="true">
         <input class="title" type="text">
@@ -3112,6 +3131,14 @@ function render(){
       if (!confirm(`Delete "${sh.title}"? It goes away for good once you save.`)) return;
       shelves.splice(i, 1); markDirty(); render(); };
     const chips = el.querySelector('.chips');
+    if (sh.auto) {
+      // filled by the site from each station's `added` date
+      el.querySelector('.del').remove(); el.querySelector('.add').remove();
+      chips.innerHTML = '<span class="autonote">Automatic: the 12 newest stations by their added date in irp.py.</span>';
+      list.appendChild(el);
+      wireShelfDrag(el, i);
+      return;
+    }
     sh.stations.forEach(n => chips.appendChild(chip(n, sh)));
     chips.addEventListener('dragover', e => { if (dragChip) e.preventDefault(); });
     chips.addEventListener('drop', e => {
@@ -3136,16 +3163,20 @@ function render(){
       const again = document.querySelectorAll('.shelf')[i].querySelector('.add input'); again.focus();
     };
     addBtn.onclick = add; inp.addEventListener('keydown', e => { if (e.key === 'Enter') add(); });
-    const head = el.querySelector('.shelf-head');
-    head.addEventListener('dragstart', e => { if (e.target !== head) return; dragShelf = i; el.classList.add('dragging'); });
-    head.addEventListener('dragend', () => el.classList.remove('dragging'));
-    el.addEventListener('dragover', e => { if (dragShelf !== null) e.preventDefault(); });
-    el.addEventListener('drop', e => {
-      if (dragShelf === null) return; e.preventDefault();
-      const moved = shelves.splice(dragShelf, 1)[0]; shelves.splice(i, 0, moved);
-      dragShelf = null; markDirty(); render();
-    });
+    wireShelfDrag(el, i);
     list.appendChild(el);
+  });
+}
+
+function wireShelfDrag(el, i){
+  const head = el.querySelector('.shelf-head');
+  head.addEventListener('dragstart', e => { if (e.target !== head) return; dragShelf = i; el.classList.add('dragging'); });
+  head.addEventListener('dragend', () => el.classList.remove('dragging'));
+  el.addEventListener('dragover', e => { if (dragShelf !== null) e.preventDefault(); });
+  el.addEventListener('drop', e => {
+    if (dragShelf === null) return; e.preventDefault();
+    const moved = shelves.splice(dragShelf, 1)[0]; shelves.splice(i, 0, moved);
+    dragShelf = null; markDirty(); render();
   });
 }
 
@@ -3155,7 +3186,7 @@ $('#new').onclick = () => { shelves.push({title: 'New shelf', visible: false, st
 $('#save').onclick = async () => {
   setStatus('Saving…');
   const r = await fetch('/dna/shelves', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Admin-Key': KEY},
-    body: JSON.stringify(shelves.map(s => ({title: s.title, visible: s.visible, stations: s.stations})))});
+    body: JSON.stringify(shelves.map(s => ({title: s.title, visible: s.visible, stations: s.stations, auto: s.auto || null})))});
   if (!r.ok) { setStatus('Save failed (' + r.status + ')'); return; }
   shelves = await r.json(); dirty = false; render();
   setStatus('Saved ' + new Date().toLocaleTimeString());

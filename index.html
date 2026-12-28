@@ -327,11 +327,13 @@
 
         <!-- card shelves: Recently added, then the hand-picked ones (edited at /dna/admin) -->
         <div id="shelf-stack" lang="en">   <!-- lang lets long titles hyphenate -->
-            <div id="added" class="card-shelf" hidden>
-                <div class="shelf-label">Recently added</div>
-                <div id="added-row" class="card-row"></div>
+            <!-- Recently added is one of the shelves: on/off, name and place are set at /dna/admin -->
+            <div id="picked-shelves">
+                <div id="added" class="card-shelf" hidden>
+                    <div class="shelf-label">Recently added</div>
+                    <div id="added-row" class="card-row"></div>
+                </div>
             </div>
-            <div id="picked-shelves"></div>
         </div>
         <div id="heard-menu" hidden></div>
 
@@ -6285,10 +6287,11 @@
             .filter(id => info[id] && info[id].added && info[id].bmoDesc && !info[id].hidden)
             .sort((a, b) => info[b].added.localeCompare(info[a].added))
             .slice(0, ADDED_MAX);
-        section.hidden = ids.length === 0;
+        recentCount = ids.length;
         fillCardRow(row, ids);
-        renderPickedShelves();
+        renderPickedShelves();     // decides whether Recently added shows, and where
     }
+    let recentCount = 0;
 
     /* ================= HAND-PICKED SHELVES =================
        "Our favorites", "Student radio", ... edited at /dna/admin. Same cards
@@ -6296,14 +6299,36 @@
     const SHELVES_URL = DNA_URL.replace(/\/data$/, '/shelves');
     // last shelf list, so the shelves draw on load instead of after the fetch
     let pickedShelves = [];
-    try { pickedShelves = JSON.parse(localStorage.getItem('pickedShelves')) || []; } catch (e) {}
+    let shelvesKnown = false;      // false until a list comes from the cache or the server
+    try {
+        const cached = JSON.parse(localStorage.getItem('pickedShelves'));
+        if (Array.isArray(cached)) { pickedShelves = cached; shelvesKnown = true; }
+    } catch (e) {}
 
     function renderPickedShelves() {
         const root = document.getElementById('picked-shelves');
         if (!root || !info) return;
         const keep = new Set();
         let prev = null;
+        const added = document.getElementById('added');
+        // Recently added: shown unless the admin turned it off (no list yet = on, at the top)
+        const recent = pickedShelves.find(sh => sh.auto === 'recent');
+        if (added) {
+            added.hidden = !recentCount || (shelvesKnown && !recent);
+            if (recent) {
+                const label = added.querySelector('.shelf-label');
+                if (label.textContent !== recent.title) label.textContent = recent.title;
+            }
+        }
         pickedShelves.forEach(sh => {
+            if (sh.auto === 'recent') {
+                if (!added || added.hidden) return;
+                const want = prev ? prev.nextElementSibling : root.firstElementChild;
+                if (want !== added) root.insertBefore(added, want);
+                prev = added;
+                return;
+            }
+            if (sh.auto) return;
             const ids = (sh.stations || []).filter(id => info[id] && info[id].bmoDesc && !info[id].hidden);
             const key = String(sh.id);
             let sec = root.querySelector(`.picked-shelf[data-shelf="${key}"]`);
@@ -6332,6 +6357,7 @@
             .then(list => {
                 if (!Array.isArray(list)) return;
                 pickedShelves = list;
+                shelvesKnown = true;
                 try { localStorage.setItem('pickedShelves', JSON.stringify(list)); } catch (e) {}
                 renderPickedShelves();
             })
