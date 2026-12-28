@@ -3041,7 +3041,6 @@ input[type=text],input[type=password]{font:inherit;border:1px solid #ddd;padding
 #login{display:flex;gap:8px;align-items:center}
 </style></head><body>
 <h1>Shelves</h1>
-<p class="note">Drag shelves and stations to reorder. Hidden or empty shelves stay off the site. Save to publish.</p>
 <div id="login"><input id="key" type="password" placeholder="Admin key"><button id="go" class="primary">Open</button><span id="loginmsg"></span></div>
 <div id="app" hidden>
   <div id="bar"><button id="save" class="primary">Save</button><button id="new">New shelf</button><span id="status"></span></div>
