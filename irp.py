@@ -1499,6 +1499,24 @@ class Stream:
             else:
                 self.status = 'Offline'
 
+        elif self.name == 'The Nightly':
+            data = None
+            with requests.get(self.info_link, stream=True, timeout=TIMEOUT,
+                              headers={'Accept': 'text/event-stream'}) as r:
+                for line in r.iter_lines(decode_unicode=True):
+                    if line and line.startswith('data:'):
+                        data = json.loads(line[5:].strip())
+                        break
+            data = data or {}
+            title = (data.get('title') or '').strip()
+            artist = (data.get('artist') or '').strip()
+            if title:
+                self.now_playing = f"{title} by {artist}" if artist else title
+                self.status = 'Live'
+            else:
+                self.now_playing = None
+                self.status = 'Offline'
+
         elif self.name == 'Depa Radio':
             info = requests.get(self.info_link, timeout=TIMEOUT).json()
             self.now_playing = extract_value(info,['currentTrack'])
@@ -3957,6 +3975,25 @@ Stream(
     hidden = False,
     song_basis = False,
     bmo_desc='New Australian station selecting smooth tracks from dub to new wave to funk.'    
+),
+Stream(
+    name = 'The Nightly',
+    logo = "https://internetradioprotocol.org/logos/nightly.jpg",
+    location = 'Portland',
+    country = "US",
+    lat =  45.523064,
+    lon = -122.676483,
+    info_link = "https://radio.thenightlyradio.com/meta/",
+    stream_link = 'https://radio.thenightlyradio.com/hls/aac_hifi.m3u8',
+    main_link = 'https://thenightlyradio.com',
+    about = "sad. old. radio.",
+    support_link = 'https://www.patreon.com/cw/thenightly',
+    insta_link = '',
+    archive_link = 'https://www.youtube.com/@TheSadOldWorld/playlists',
+    bandcamp_link = None,
+    hidden = False,
+    song_basis = True,
+    bmo_desc='Melancholic old music for "the weary traveler in their Tokyo hotel room, the dead-shift Pittsburgh bartender, the bored Uber driver winding along the rainy canals of Amsterdam [...] and lonely-hearts the world over."'    
 )
 
 
