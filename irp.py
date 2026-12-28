@@ -1861,6 +1861,14 @@ class Stream:
             self.now_playing_artist = extract_value(info, ['current','metadata','artist_name'])
             self.status = 'Live'
 
+        elif self.name == 'Blue Moon Radio':
+            info = requests.get(self.info_link, timeout=TIMEOUT).json()
+            self.now_playing = extract_value(info, ['result','metadata','title'])
+            self.now_playing_artist = extract_value(info, ['result','metadata','artist'])
+            self.show_logo = extract_value(info, ['result','metadata','artwork','512x512'])
+
+            self.status = 'Live'
+
         ### MARK: STATION LOGIC END
 
     def set_last_updated(self):
@@ -2180,7 +2188,7 @@ Stream(
         bandcamp_link = None,
         soundcloud_link = None,
         archive_link = None,
-        hidden = True
+        hidden = False
 ),
 Stream(
         name = "Desire Path Radio",
@@ -3445,7 +3453,7 @@ Stream(
 ),
 Stream(
         name = 'Zone Est Radio',
-        logo = "https://internetradioprotocol.org/logos/zest.png",
+        logo = "https://internetradioprotocol.org/logos/zest.jpg",
         location = 'Strasbourg',
         country = "FR",
         lat = 48.584614,
@@ -3458,7 +3466,8 @@ Stream(
         insta_link = 'https://www.instagram.com/zest.radio',
         soundcloud_link = 'https://soundcloud.com/zoneestradio',
         archive_link = 'https://soundcloud.com/zoneestradio',
-        hidden = True
+        hidden = False,
+        bmo_desc="A French station highlighting local Strasbourgeois electronic DJs."
 ),
 Stream(
         name = 'Depa Radio',
@@ -3789,11 +3798,12 @@ Stream(
         main_link = 'https://bluemoonradio.live/',
         about = "BLUE MOON RADIO (BMR) is a community internet radio station that began in 2023 in Detroit, Michigan.  We feature emerging and established Detroit DJs, musicians, storytellers, talk show hosts, producers, and other communications-oriented sonic lovers- especially highlighting Detroit’s legacy of experimental and genre-bending Black music and spirit. ",
         support_link = 'https://www.patreon.com/cw/BLUEMOONRADIO444/membership',
-        insta_link = 'https://www.instagram.com/rytmabad.radio/',
+        insta_link = 'https://www.instagram.com/bluemoon.radio',
         soundcloud_link = None,
         archive_link = None,
-        hidden = True,
-        song_basis = False
+        hidden = False,
+        song_basis = False,
+        bmo_desc='A hidden gem upstart station out of Detroit highlighting the city’s "legacy of experimental and genre-bending Black music and spirit."'
 ),
 Stream(
         name = 'KURS Radio',
