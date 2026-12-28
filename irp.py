@@ -136,7 +136,7 @@ class Stream:
     from each station and convert it into a dict to be served at /info.
     '''
 
-    def __init__(self, from_dict=None, lat=None, bmo_desc=None, lon=None, name=None, logo=None, location=None, info_link=None, stream_link=None, main_link=None, status=None, show_logo=None, now_playing=None, about=None, support_link=None, insta_link=None, bandcamp_link=None, soundcloud_link=None, archive_link=None, country=None, hidden=False, genres=None, tuner_only=False, category=None, song_basis=False, cri_id=None):
+    def __init__(self, from_dict=None, lat=None, bmo_desc=None, lon=None, name=None, logo=None, location=None, info_link=None, stream_link=None, main_link=None, status=None, show_logo=None, now_playing=None, about=None, support_link=None, insta_link=None, bandcamp_link=None, soundcloud_link=None, archive_link=None, country=None, hidden=False, genres=None, tuner_only=False, category=None, song_basis=False, cri_id=None, added=None):
         # station info 
         self.name = name
         self.cri_id = cri_id or cri.get(name)
@@ -163,6 +163,7 @@ class Stream:
         self.lat = lat
         self.lon = lon
         self.bmo_desc = bmo_desc
+        self.added = added              # 'YYYY-MM-DD' the station went visible on the site
 
         # show info
         self.status = status
@@ -220,6 +221,7 @@ class Stream:
             self.lat = from_dict.get('lat')
             self.lon = from_dict.get('lon')
             self.bmo_desc = from_dict.get('bmo_desc')
+            self.added = from_dict.get('added')
 
     def to_dict(self):
 
@@ -269,7 +271,8 @@ class Stream:
             "listeners":self.listeners,
             "genres":self.genres,
             "tunerOnly":self.tuner_only,
-            'category':self.category
+            'category':self.category,
+            'added':self.added
         }
     
     def update(self):
@@ -2037,6 +2040,7 @@ class Stream:
 streams = [
 Stream(
         name = "Worldwide FM",
+        added = '2026-02-12',
         logo = "https://internetradioprotocol.org/logos/wwfm.png",
         location = "London",
         country = "GB",
@@ -2052,6 +2056,7 @@ Stream(
 ),
 Stream(
         name = "Soho Radio",
+        added = '2026-02-12',
         logo = "https://internetradioprotocol.org/logos/soho.jpg",
         location = "Soho",
         country = "GB",
@@ -2067,6 +2072,7 @@ Stream(
 ),
 Stream(
         name = "Cashmere Radio",
+        added = '2026-01-23',
         logo = "https://internetradioprotocol.org/logos/cashmere.jpg",
         location = "Berlin",
         country = "DE",
@@ -2085,6 +2091,7 @@ Stream(
 ),
 Stream(
         name = "Refuge Worldwide",
+        added = '2026-01-23',
         logo = "https://internetradioprotocol.org/logos/refuge.jpg",
         location = "Berlin",
         country = "DE",
@@ -2102,6 +2109,7 @@ Stream(
 ),
 Stream(
         name = "Pan African Space Station",
+        added = '2026-01-21',
         logo = "https://internetradioprotocol.org/logos/pass.png",
         location = "Cape Town",
         country = "ZA",
@@ -2120,6 +2128,7 @@ Stream(
 ),
 Stream(
         name = "BFF.fm",
+        added = '2025-07-05',
         logo = "https://internetradioprotocol.org/logos/bff.png",
         location = "San Francisco",
         country = "US",
@@ -2139,6 +2148,7 @@ Stream(
 ),
 Stream(
         name = "Bloop Radio",
+        added = '2025-04-22',
         logo = "https://internetradioprotocol.org/logos/bloop.png",
         location = "London",
         country = "GB",
@@ -2157,6 +2167,7 @@ Stream(
 ),
 Stream(
         name = "CKUT",
+        added = '2025-11-17',
         logo = "https://internetradioprotocol.org/logos/ckut.jpeg",
         location = "Montreal",
         country = "CA",
@@ -2176,6 +2187,7 @@ Stream(
 ),
 Stream(
         name = "Clyde Built Radio",
+        added = '2026-12-28',
         logo = "https://internetradioprotocol.org/logos/clyde.png",
         location = "Glasgow",
         country = "GB",
@@ -2194,6 +2206,7 @@ Stream(
 ),
 Stream(
         name = "Desire Path Radio",
+        added = '2026-01-09',
         logo = "https://internetradioprotocol.org/logos/dpr.png",
         location = "New York",
         country = "US",
@@ -2211,6 +2224,7 @@ Stream(
 ),
 Stream(
         name = "Do!!You!!! World",
+        added = '2025-04-22',
         logo = "https://internetradioprotocol.org/logos/doyou.png",
         location = "London",
         country = "GB",
@@ -2229,6 +2243,7 @@ Stream(
 ),
 Stream(
         name = "Dublab",
+        added = '2025-04-22',
         logo = "https://internetradioprotocol.org/logos/dublab.png",
         location = "Los Angeles",
         country = "US",
@@ -2247,6 +2262,7 @@ Stream(
 ),
 Stream(
         name = "Fault Radio",
+        added = '2025-07-08',
         logo = "https://internetradioprotocol.org/logos/fault.png",
         location = "San Francisco",
         country = "US",
@@ -2265,6 +2281,7 @@ Stream(
 ),
 Stream(
         name = "HKCR",
+        added = '2025-05-30',
         logo = "https://internetradioprotocol.org/logos/hkcr.jpg",
         location = "Hong Kong",
         country = "HK",
@@ -2283,6 +2300,7 @@ Stream(
 ),
 Stream(
         name = "HydeFM",
+        added = '2025-04-22',
         logo = "https://internetradioprotocol.org/logos/hydefm.png",
         location = "San Francisco",
         country = "US",
@@ -2300,6 +2318,7 @@ Stream(
 ),
 Stream(
         name = "Internet Public Radio",
+        added = '2025-04-22',
         logo = "https://internetradioprotocol.org/logos/internet.png",
         location = "Guadalajara",
         country = "MX",
@@ -2318,6 +2337,7 @@ Stream(
 ),
 Stream(
         name = "KEXP",
+        added = '2026-07-09',
         logo = "https://internetradioprotocol.org/logos/kexpsq.jpg",
         location = "Seattle",
         country = "US",
@@ -2338,6 +2358,7 @@ Stream(
 ),
 Stream(
         name = "KJazz",
+        added = '2025-04-22',
         logo = "https://internetradioprotocol.org/logos/kjazz.webp",
         location = "Long Beach",
         country = "US",
@@ -2357,6 +2378,7 @@ Stream(
 ),
 Stream(
         name = "KQED",
+        added = '2025-04-22',
         logo = "https://internetradioprotocol.org/logos/kqed.png",
         location = "San Francisco",
         country = "US",
@@ -2376,6 +2398,7 @@ Stream(
 ),
 Stream(
         name = "KUSF",
+        added = '2025-11-28',
         logo = "https://internetradioprotocol.org/logos/kusf.png",
         location = "San Francisco",
         country = "US",
@@ -2397,6 +2420,7 @@ Stream(
 ),
 Stream(
         name = "KWSX",
+        added = '2025-08-27',
         logo = "https://internetradioprotocol.org/logos/kwsx2.png",
         location = "World",
         info_link = "https://stream.kwsx.online/api/nowplaying/kwsx",
@@ -2413,6 +2437,7 @@ Stream(
 ),
 Stream(
         name = "Kiosk Radio",
+        added = '2025-04-22',
         logo = "https://internetradioprotocol.org/logos/kiosk.webp",
         location = "Brussels",
         country = "BE",
@@ -2431,6 +2456,7 @@ Stream(
 ),
 Stream(
         name = "Kool FM",
+        added = '2025-04-28',
         logo = "https://internetradioprotocol.org/logos/kool.jpg",
         location = "London",
         country = "GB",
@@ -2449,6 +2475,7 @@ Stream(
 ),
 Stream(
         name = "LYL Radio",
+        added = '2025-05-25',
         logo = "https://internetradioprotocol.org/logos/lyl.jpg",
         location = "Lyon",
         country = "FR",
@@ -2466,6 +2493,7 @@ Stream(
 ),
 Stream(
         name = "Lower Grand Radio",
+        added = '2025-04-22',
         logo = "https://internetradioprotocol.org/logos/lgrnew.png",
         location = "Oakland",
         country = "US",
@@ -2484,6 +2512,7 @@ Stream(
 ),
 Stream(
         name = "Monotonic Radio",
+        added = '2025-07-16',
         logo = "https://internetradioprotocol.org/logos/mtr.jpg",
         location = "New York",
         country = "US",
@@ -2501,6 +2530,7 @@ Stream(
 ),
 Stream(
         name = "Mutant Radio",
+        added = '2025-07-10',
         logo = "https://internetradioprotocol.org/logos/mutant.jpg",
         location = "Tbilisi",
         country = "GE",
@@ -2518,6 +2548,7 @@ Stream(
 ),
 Stream(
         name = "NTS 1",
+        added = '2025-04-22',
         logo = "https://internetradioprotocol.org/logos/nts1.png",
         location = "London",
         country = "GB",
@@ -2536,6 +2567,7 @@ Stream(
 ),
 Stream(
         name = "NTS 2",
+        added = '2025-04-22',
         logo = "https://internetradioprotocol.org/logos/nts2.png",
         location = "London",
         country = "GB",
@@ -2554,6 +2586,7 @@ Stream(
 ),
 Stream(
         name = "Noods Radio",
+        added = '2025-11-28',
         logo = "https://internetradioprotocol.org/logos/noods.webp",
         location = "Bristol",
         country = "GB",
@@ -2572,6 +2605,7 @@ Stream(
 ),
 Stream(
         name = "Oroko Radio",
+        added = '2025-11-28',
         logo = "https://internetradioprotocol.org/logos/oroko.png",
         location = "Accra",
         country = "GH",
@@ -2590,6 +2624,7 @@ Stream(
 ),
 Stream(
         name = "Particle FM",
+        added = '2025-08-26',
         logo = "https://internetradioprotocol.org/logos/particle.jpg",
         location = "San Diego",
         country = "US",
@@ -2607,6 +2642,7 @@ Stream(
 ),
 Stream(
         name = "Radio 80000",
+        added = '2026-03-30',
         logo = "https://internetradioprotocol.org/logos/80000.jpg",
         location = "Munich",
         country = "DE",
@@ -2625,6 +2661,7 @@ Stream(
 ),
 Stream(
         name = "Radio Alhara",
+        added = '2025-07-10',
         logo = "https://internetradioprotocol.org/logos/alhara.png",
         location = "Palestine",
         country = "PS",
@@ -2643,6 +2680,7 @@ Stream(
 ),
 Stream(
         name = "Radio Banda Larga",
+        added = '2025-07-10',
         logo = "https://internetradioprotocol.org/logos/rbl.png",
         location = "Turin",
         country = "IT",
@@ -2660,6 +2698,7 @@ Stream(
 ),
 Stream(
         name = "Radio Nopal",
+        added = '2025-11-28',
         logo = "https://internetradioprotocol.org/logos/radionopal.png",
         location = "CDMX",
         country = "MX",
@@ -2677,6 +2716,7 @@ Stream(
 ),
 Stream(
         name = "Radio Punctum",
+        added = '2025-11-28',
         logo = "https://internetradioprotocol.org/logos/punctum.jpg",
         location = "Prague",
         country = "CZ",
@@ -2695,6 +2735,7 @@ Stream(
 ),
 Stream(
         name = "Radio Quantica",
+        added = '2025-04-22',
         logo = "https://internetradioprotocol.org/logos/quantica.jpeg",
         location = "Lisbon",
         country = "PT",
@@ -2712,6 +2753,7 @@ Stream(
 ),
 Stream(
         name = "Radio Raheem",
+        added = '2025-10-26',
         logo = "https://internetradioprotocol.org/logos/raheem.png",
         location = "Milan",
         country = "IT",
@@ -2729,6 +2771,7 @@ Stream(
 ),
 Stream(
         name = "Radio Sygma",
+        added = '2025-05-06',
         logo = "https://internetradioprotocol.org/logos/sygma.png",
         location = "Tbilisi",
         country = "GE",
@@ -2748,6 +2791,7 @@ Stream(
 ),
 Stream(
         name = "Rinse FR",
+        added = '2025-04-28',
         logo = "https://internetradioprotocol.org/logos/rinsefr.jpg",
         location = "Paris",
         country = "FR",
@@ -2765,6 +2809,7 @@ Stream(
 ),
 Stream(
         name = "Rinse UK",
+        added = '2025-04-28',
         logo = "https://internetradioprotocol.org/logos/rinseuk.jpg",
         location = "London",
         country = "GB",
@@ -2783,6 +2828,7 @@ Stream(
 ),
 Stream(
         name = "SF 10-33",
+        added = '2025-04-25',
         logo = "https://internetradioprotocol.org/logos/sf1033.png",
         location = "San Francisco",
         country = "US",
@@ -2801,6 +2847,7 @@ Stream(
 ),
 Stream(
         name = "SWU FM",
+        added = '2025-04-28',
         logo = "https://internetradioprotocol.org/logos/swu.jpg",
         location = "Bristol",
         country = "GB",
@@ -2819,6 +2866,7 @@ Stream(
 ),
 Stream(
         name = "Shared Frequencies",
+        added = '2025-11-28',
         logo = "https://internetradioprotocol.org/logos/sharedfrequencies.png",
         location = "Austin",
         country = "US",
@@ -2837,6 +2885,7 @@ Stream(
 ),
 Stream(
         name = "Skylab Radio",
+        added = '2025-05-27',
         logo = "https://internetradioprotocol.org/logos/skylab.png",
         location = "Melbourne",
         country = "AU",
@@ -2854,6 +2903,7 @@ Stream(
 ),
 Stream(
         name = "SomaFM Live",
+        added = '2025-04-25',
         logo = "https://internetradioprotocol.org/logos/somafm.png",
         location = "San Francisco",
         country = "US",
@@ -2872,6 +2922,7 @@ Stream(
 ),
 Stream(
         name = "Stegi Radio",
+        added = '2025-10-26',
         logo = "https://internetradioprotocol.org/logos/stegi.png",
         location = "Athens",
         country = "GR",
@@ -2889,6 +2940,7 @@ Stream(
 ),
 Stream(
         name = "Subtle Radio",
+        added = '2025-07-13',
         logo = "https://internetradioprotocol.org/logos/subtle.jpg",
         location = "London",
         country = "GB",
@@ -2907,6 +2959,7 @@ Stream(
 ),
 Stream(
         name = "SutroFM",
+        added = '2025-05-29',
         logo = "https://internetradioprotocol.org/logos/sutrofm.jpeg",
         location = "San Francisco",
         country = "US",
@@ -2925,6 +2978,7 @@ Stream(
 ),
 Stream(
         name = "The Lot Radio",
+        added = '2025-04-22',
         logo = "https://internetradioprotocol.org/logos/thelot.jpeg",
         location = "New York",
         country = "US",
@@ -2942,6 +2996,7 @@ Stream(
 ),
 Stream(
         name = "Vestiges",
+        added = '2025-08-26',
         logo = "https://internetradioprotocol.org/logos/vestiges.png",
         location = "Montreal",
         country = "CA",
@@ -2960,6 +3015,7 @@ Stream(
 ),
 Stream(
         name = "Voices Radio",
+        added = '2025-04-22',
         logo = "https://internetradioprotocol.org/logos/voices.jpeg",
         location = "London",
         country = "GB",
@@ -2977,6 +3033,7 @@ Stream(
 ),
 Stream(
         name = "WNYU",
+        added = '2025-04-22',
         logo = "https://internetradioprotocol.org/logos/wnyu.png",
         location = "New York",
         country = "US",
@@ -2996,6 +3053,7 @@ Stream(
 ),
 Stream(
         name = "We Are Various",
+        added = '2025-04-22',
         logo = "https://internetradioprotocol.org/logos/various.png",
         location = "Antwerp",
         country = "BE",
@@ -3014,6 +3072,7 @@ Stream(
 ),
 Stream(
         name = "n10.as",
+        added = '2025-10-26',
         logo = "https://internetradioprotocol.org/logos/n10as.png",
         location = "Montreal",
         country = "CA",
@@ -3031,6 +3090,7 @@ Stream(
 ),
 Stream(
         name = "stayfm",
+        added = '2025-11-28',
         logo = "https://internetradioprotocol.org/logos/stayfm.png",
         location = "Augsburg",
         country = "DE",
@@ -3048,6 +3108,7 @@ Stream(
 ),
 Stream(
         name = "Radio Plato",
+        added = '2026-03-30',
         logo = "https://internetradioprotocol.org/logos/plato.jpg",
         location = "Minsk",
         country = "BY",
@@ -3066,6 +3127,7 @@ Stream(
 ),
 Stream(
         name = "Veneno",
+        added = '2026-03-30',
         logo = "https://internetradioprotocol.org/logos/veneno.png",
         location = "Sao Paolo",
         country = "BR",
@@ -3085,6 +3147,7 @@ Stream(
 ),
 Stream(
         name = "Radio Relativa",
+        added = '2026-01-21',
         logo = "https://internetradioprotocol.org/logos/relativa.png",
         location = "Madrid",
         country = "ES",
@@ -3103,6 +3166,7 @@ Stream(
 ),
 Stream(
         name = "Radio Vilnius",
+        added = '2026-07-28',
         logo = "https://internetradioprotocol.org/logos/vilnius.png",
         location = "Vilnius",
         country = "LT",
@@ -3123,6 +3187,7 @@ Stream(
 ),
 Stream(
         name = "Rukh Radio",
+        added = '2026-01-21',
         logo = "https://internetradioprotocol.org/logos/rukh.jpg",
         location = "Odesa",
         country = "UA",
@@ -3142,6 +3207,7 @@ Stream(
 ,
 Stream(
         name = "program audio",
+        added = '2026-05-22',
         logo = "https://internetradioprotocol.org/logos/program.jpg",
         location = "San Francisco",
         country = "US",
@@ -3160,6 +3226,7 @@ Stream(
 ),
 Stream(
         name = "KALX",
+        added = '2026-06-23',
         logo = "https://internetradioprotocol.org/logos/kalx.png",
         location = "Berkeley",
         country = "US",
@@ -3179,6 +3246,7 @@ Stream(
 ),
 Stream(
         name = "WKCR",
+        added = '2026-06-24',
         logo = "https://internetradioprotocol.org/logos/wkcr.png",
         location = "New York",
         country = "US",
@@ -3199,6 +3267,7 @@ Stream(
 ),
 Stream(
         name = "Datafruits FM",
+        added = '2026-06-28',
         logo = "https://internetradioprotocol.org/logos/datafruits.png",
         location = "World",
         info_link = "wss://hotdog-lounge.herokuapp.com/socket/websocket?vsn=2.0.0",
@@ -3213,6 +3282,7 @@ Stream(
 ),
 Stream(
         name = "WCFM",
+        added = '2026-06-28',
         logo = "https://internetradioprotocol.org/logos/wcfm.png",
         location = "Williamstown",
         country = "US",
@@ -3232,6 +3302,7 @@ Stream(
 ),
 Stream(
         name = "ChuntFM",
+        added = '2026-07-10',
         logo = "https://internetradioprotocol.org/logos/chunt.png",
         location = "London",
         country = "GB",
@@ -3247,6 +3318,7 @@ Stream(
 ),
 Stream(
         name = 'Palanga Street',
+        added = '2026-07-10',
         logo = "https://internetradioprotocol.org/logos/palanga.png",
         location = 'Vilnius',
         country = "LT",
@@ -3262,6 +3334,7 @@ Stream(
 ),
 Stream(
         name = 'Dublin Digital Radio',
+        added = '2026-07-10',
         logo = "https://internetradioprotocol.org/logos/ddr.png",
         location = 'Dublin',
         country = "IE",
@@ -3277,6 +3350,7 @@ Stream(
 ),
 Stream(
         name = 'IDA',
+        added = '2026-07-10',
         logo = "https://internetradioprotocol.org/logos/ida.png",
         location = 'Tallinn',
         country = "EE",
@@ -3293,6 +3367,7 @@ Stream(
 ),
 Stream(
         name = 'Tīrkultūra',
+        added = '2026-07-10',
         logo = "https://internetradioprotocol.org/logos/tirk.png",
         location = 'Riga',
         country = "LV",
@@ -3309,6 +3384,7 @@ Stream(
 ),
 Stream(
         name = 'Seyðisfjörður Community Radio',
+        added = '2026-07-10',
         logo = "https://internetradioprotocol.org/logos/scr.png",
         location = 'Seyðisfjörður',
         country = "IS",
@@ -3325,6 +3401,7 @@ Stream(
 ),
 Stream(
         name = 'Lahmacun',
+        added = '2026-07-10',
         logo = "https://internetradioprotocol.org/logos/lahmacun.png",
         location = 'Budapest',
         country = "HU",
@@ -3342,6 +3419,7 @@ Stream(
 ),
 Stream(
         name = 'Gatekeeper Radio',
+        added = '2026-07-10',
         logo = "https://internetradioprotocol.org/logos/gatekeeper.png",
         location = 'Berlin',
         country = "DE",
@@ -3358,6 +3436,7 @@ Stream(
 ),
 Stream(
         name = '20ft Radio',
+        added = '2026-07-10',
         logo = "https://internetradioprotocol.org/logos/20ft.jpg",
         location = 'Kyiv',
         country = "UA",
@@ -3375,6 +3454,7 @@ Stream(
 ),
 Stream(
         name = 'Parea Radio',
+        added = '2026-07-10',
         logo = "https://internetradioprotocol.org/logos/parea.png",
         location = 'Athens',
         country = "GR",
@@ -3391,6 +3471,7 @@ Stream(
 ),
 Stream(
         name = 'Radio Dopo',
+        added = '2026-07-10',
         logo = "https://internetradioprotocol.org/logos/dopo.png",
         location = 'Palermo',
         country = "IT",
@@ -3407,6 +3488,7 @@ Stream(
 ),
 Stream(
         name = 'Radio Sofa',
+        added = '2026-07-10',
         logo = "https://internetradioprotocol.org/logos/sofa.png",
         location = 'Paris',
         country = "FR",
@@ -3423,6 +3505,7 @@ Stream(
 ),
 Stream(
         name = 'Sphere Radio',
+        added = '2026-07-11',
         logo = "https://internetradioprotocol.org/logos/sphere.png",
         location = 'Leipzig',
         country = "DE",
@@ -3438,6 +3521,7 @@ Stream(
 ),
 Stream(
         name = 'Zabrij Radio',
+        added = '2026-07-11',
         logo = "https://internetradioprotocol.org/logos/zabrij.png",
         location = 'Zagreb',
         country = "HR",
@@ -3455,6 +3539,7 @@ Stream(
 ),
 Stream(
         name = 'Zone Est Radio',
+        added = '2026-12-28',
         logo = "https://internetradioprotocol.org/logos/zest.jpeg",
         location = 'Strasbourg',
         country = "FR",
@@ -3473,6 +3558,7 @@ Stream(
 ),
 Stream(
         name = 'Depa Radio',
+        added = '2026-07-17',
         logo = "https://internetradioprotocol.org/logos/depa.jpg",
         location = 'CDMX',
         country = "MX",
@@ -3489,6 +3575,7 @@ Stream(
 ),
 Stream(
         name = 'Muito Radio',
+        added = '2026-07-17',
         logo = "https://internetradioprotocol.org/logos/muitonew.png",
         location = 'Buenos Aires',
         country = "AR",
@@ -3507,6 +3594,7 @@ Stream(
 ),
 Stream(
         name = 'East Village Radio',
+        added = '2026-07-17',
         logo = "https://internetradioprotocol.org/logos/evr.jpg",
         location = 'New York',
         country = "US",
@@ -3523,6 +3611,7 @@ Stream(
 ),
 Stream(
         name = 'KXLU',
+        added = '2026-07-17',
         logo = "https://internetradioprotocol.org/logos/kxlu.jpg",
         location = 'Los Angeles',
         country = "US",
@@ -3541,6 +3630,7 @@ Stream(
 ),
 Stream(
         name = 'Operator Radio',
+        added = '2026-07-17',
         logo = "https://internetradioprotocol.org/logos/operator.jpg",
         location = 'Rotterdam',
         country = "NL",
@@ -3557,6 +3647,7 @@ Stream(
 ),
 Stream(
         name = 'fbi.radio',
+        added = '2026-09-12',
         logo = "https://internetradioprotocol.org/logos/fbi.png",
         location = 'Sydney',
         country = "AU",
@@ -3574,6 +3665,7 @@ Stream(
 ),
 Stream(
         name = 'Mouthfull Radio',
+        added = '2026-08-05',
         logo = "https://internetradioprotocol.org/logos/mouthfullnew.jpg",
         location = 'Wellington',
         country = "NZ",
@@ -3592,6 +3684,7 @@ Stream(
 ),
 Stream(
         name = 'UHDW',
+        added = '2026-08-05',
         logo = "https://internetradioprotocol.org/logos/uhdw.png",
         location = 'Denver',
         country = "US",
@@ -3608,6 +3701,7 @@ Stream(
 ),
 Stream(
         name = 'Duuu',
+        added = '2026-08-05',
         logo = "https://internetradioprotocol.org/logos/duuu.png",
         location = 'Paris',
         country = "FR",
@@ -3626,6 +3720,7 @@ Stream(
 ),
 Stream(
         name = 'Ola Radio',
+        added = '2026-08-06',
         logo = "https://internetradioprotocol.org/logos/ola.jpg",
         location = 'Marseille',
         country = "FR",
@@ -3644,6 +3739,7 @@ Stream(
 ),
 Stream(
         name = 'Jetty Radio',
+        added = '2026-08-11',
         logo = "https://internetradioprotocol.org/logos/jetty.png",
         location = 'Santa Cruz',
         country = "US",
@@ -3661,6 +3757,7 @@ Stream(
 ),
 Stream(
         name = 'Virtual Public Network',
+        added = '2026-08-11',
         logo = "https://internetradioprotocol.org/logos/vpn.jpg",
         location = 'Los Angeles',
         country = "US",
@@ -3680,6 +3777,7 @@ Stream(
 ),
 Stream(
         name = 'City Wall',
+        added = '2026-08-11',
         logo = "https://internetradioprotocol.org/logos/citywall.png",
         location = 'Kent',
         country = "GB",
@@ -3696,6 +3794,7 @@ Stream(
 ),
 Stream(
         name = 'DIA! Radio',
+        added = '2026-08-11',
         logo = "https://internetradioprotocol.org/logos/dia.png",
         location = 'Saint Jean de Luz',
         country = "FR",
@@ -3715,6 +3814,7 @@ Stream(
 ),
 Stream(
         name = 'LACE Radio',
+        added = '2026-08-17',
         logo = "https://internetradioprotocol.org/logos/lace.png",
         location = 'Paris',
         country = "FR",
@@ -3733,6 +3833,7 @@ Stream(
 ),
 Stream(
         name = 'Calotropis Radio',
+        added = '2026-08-18',
         logo = "https://internetradioprotocol.org/logos/calotropis.png",
         location = 'Nairobi',
         country = "KE",
@@ -3752,6 +3853,7 @@ Stream(
 ),
 Stream(
         name = 'Gegen Den Strom FM',
+        added = '2026-08-17',
         logo = "https://internetradioprotocol.org/logos/gds.png",
         location = 'Zurich',
         country = "CH",
@@ -3771,6 +3873,7 @@ Stream(
 ),
 Stream(
         name = 'Rytmabad Radio',
+        added = '2026-08-18',
         logo = "https://internetradioprotocol.org/logos/rytmabad.jpg",
         location = 'Tashkent',
         country = "UZ",
@@ -3790,6 +3893,7 @@ Stream(
 ),
 Stream(
         name = 'Blue Moon Radio',
+        added = '2026-12-28',
         logo = "https://internetradioprotocol.org/logos/bluemoon.png",
         location = 'Detroit',
         country = "US",
@@ -3809,6 +3913,7 @@ Stream(
 ),
 Stream(
         name = 'KURS Radio',
+        added = '2026-09-02',
         logo = "https://internetradioprotocol.org/logos/kurs.jpg",
         location = 'Saint Petersburg',
         country = "RU",
@@ -3827,6 +3932,7 @@ Stream(
 ),
 Stream(
         name = 'Retreat Radio',
+        added = '2026-09-02',
         logo = "https://internetradioprotocol.org/logos/retreat.jpg",
         location = 'Malmö',
         country = "SE",
@@ -3845,6 +3951,7 @@ Stream(
 ),
 Stream(
         name = 'Radio Aparat',
+        added = '2026-09-11',
         logo = "https://internetradioprotocol.org/logos/aparat.png",
         location = 'Belgrade',
         country = "RS",
@@ -3865,6 +3972,7 @@ Stream(
 ,
 Stream(
         name = 'Jerome FM',
+        added = '2026-10-21',
         logo = "https://internetradioprotocol.org/logos/jerome.png",
         location = 'Hanover',
         country = "US",
@@ -3884,6 +3992,7 @@ Stream(
 ),
 Stream(
         name = 'Great Circles',
+        added = '2026-11-22',
         logo = "https://internetradioprotocol.org/logos/greatcircles.png",
         location = 'Philadelphia',
         country = "US",
@@ -3904,6 +4013,7 @@ Stream(
 ),
 Stream(
     name = 'Newtown Radio',
+    added = '2026-11-23',
     logo = "https://internetradioprotocol.org/logos/newtown.png",
     location = 'Brooklyn',
     country = "US",
@@ -3922,6 +4032,7 @@ Stream(
 ),
 Stream(
     name = 'KWPX Cowpoke Radio',
+    added = '2026-12-19',
     logo = "https://internetradioprotocol.org/logos/cowpoke.png",
     location = 'Banta',
     country = "US",
@@ -3940,6 +4051,7 @@ Stream(
 ),
 Stream(
     name = 'Redux Radio',
+    added = '2026-12-20',
     logo = "https://internetradioprotocol.org/logos/redux.jpg",
     location = 'Chicago',
     country = "US",
@@ -3959,6 +4071,7 @@ Stream(
 ),
 Stream(
     name = 'Radio Cazimi',
+    added = '2026-12-21',
     logo = "https://internetradioprotocol.org/logos/cazimi.png",
     location = 'Walyalup',
     country = "AU",
@@ -3978,6 +4091,7 @@ Stream(
 ),
 Stream(
     name = 'The Nightly',
+    added = '2026-12-28',
     logo = "https://internetradioprotocol.org/logos/nightly.jpg",
     location = 'Portland',
     country = "US",
@@ -4225,6 +4339,11 @@ def main_loop():
                     val['lastOnline'] = now_iso
                 else:
                     val['lastOnline'] = val.get('lastOnline') or prior_values.get(name, {}).get('lastOnline') or now_iso
+
+            # date each station went visible (for the Recently added row)
+            added_by_name = {s.name: s.added for s in streams}
+            for name, val in updated.items():
+                val['added'] = added_by_name.get(name)
 
             current_names = {s.name for s in streams}
             updated = {k: v for k, v in updated.items() if k in current_names}
