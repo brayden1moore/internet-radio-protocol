@@ -45,6 +45,9 @@
         })();
     </script>
     <style>
+        /* iPhone Safari enlarges text in long runs of words ("text autosizing"),
+           so long now-playing lines came out bigger than the rest; keep sizes as set */
+        html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
         /* sits above everything, lets clicks through, and warps whatever is behind it */
         #texture-glass {
             position: fixed; inset: 0; z-index: 2147483647; pointer-events: none;
@@ -2099,18 +2102,6 @@
             margin-top: -0.5px;               /* starts right under its heading, like the other rows */
             margin-bottom: 42px !important;   /* = the gap above every heading */
         }
-        /* Favorites and All stations: the black line along the top, as on Songs and
-           the shelves. The blocks' own white top border would leave a white gap
-           under a normal border, so the line is drawn over that border instead. */
-        #favorites-container, #streams-container, #mixtapes-container, #offline-container { position: relative; }
-        #streams-container { margin-top: 1px; }   /* keeps the line 1px clear of the genre tags above */
-        #favorites-container::before, #streams-container::before,
-        #mixtapes-container::before, #offline-container::before {
-            content: ''; position: absolute; left: 0; right: 1px; top: -1px; height: 1px;   /* right: the last block's white border */
-            background: #000; z-index: 3; pointer-events: none;
-        }
-        .dark #favorites-container::before, .dark #streams-container::before,
-        .dark #mixtapes-container::before, .dark #offline-container::before { background: #fff; }
         #favorites-header { margin-top: 4.5px; }   /* first on the page when there are favorites, like Shows on now */
         #favorites-header[hidden] { display: none; }
         #shows-now { margin-top: 4.5px; }   /* the page already starts 23.5px below the top bar; together 28px */
@@ -2890,10 +2881,9 @@
             font-size: inherit; line-height: normal; letter-spacing: normal;
         }
         .card-row.as-cards::-webkit-scrollbar { display: none; }
-        /* Songs, Logos and Small logos shelves: a black line along the top of the row */
-        #heard-row, .card-row.as-cards, .card-row.as-tiles { border-top: 1px solid #000; }
-        .dark #heard-row, .dark .card-row.as-cards, .dark .card-row.as-tiles { border-top-color: #fff; }
-        .card-row.as-tiles .shelf-tile .logo-and-overlay { border-top: 0 !important; }   /* phones: the line is the logos' top edge */
+        /* Songs and Logos shelves: a black line along the top of the row */
+        #heard-row, .card-row.as-cards { border-top: 1px solid #000; }
+        .dark #heard-row, .dark .card-row.as-cards { border-top-color: #fff; }
 
         /* "tiles" shelves: copies of the regular station blocks from All stations, in one sideways row */
         .card-row.as-tiles {
@@ -2903,9 +2893,14 @@
             font-size: inherit; line-height: normal; letter-spacing: normal;
         }
         .card-row.as-tiles::-webkit-scrollbar { display: none; }
-        .card-row.as-tiles.as-small { gap: 10px; }          /* phones: Recently played's tiles and spacing */
+        /* phones: the blocks stacked, the whole shelf, like All stations */
+        .card-row.as-stack {                      /* = .streams-container, minus its bottom margin */
+            margin: -1px 0 0 -0.5px; padding-left: 0;
+            font-size: inherit; line-height: normal; letter-spacing: normal;
+        }
+        .card-row.as-stack .shelf-block-slot { display: contents; }   /* the blocks are the grid's own cells */
         .shelf-block-slot { flex: 0 0 auto; }                 /* width set from the real block (see mirrorBlock) */
-        .shelf-block-slot > .a-station-container { width: 100%; height: 100%; box-sizing: border-box; }
+        .card-row:not(.as-stack) .shelf-block-slot > .a-station-container { width: 100%; height: 100%; box-sizing: border-box; }
         .lcard {
             flex: 0 0 auto; display: flex; width: calc(2.9 * var(--lc)); height: var(--lc);
             color: inherit; cursor: pointer; overflow: hidden;
@@ -6414,7 +6409,9 @@
         const anyBlock = document.querySelector('#streams-container .a-station-container');
         const full = src.offsetWidth || (anyBlock && anyBlock.offsetWidth) || 0;
         const row = slot.parentElement;
-        if (full && row && row.clientWidth) {
+        if (row && row.classList.contains('as-stack')) {
+            slot.style.width = '';                  // phones: full width, stacked
+        } else if (full && row && row.clientWidth) {
             const cols = Math.max(1, Math.round(row.clientWidth / full));
             const n = row.querySelectorAll('.shelf-block-slot').length;
             slot.style.width = (n > cols ? row.clientWidth / (cols + 0.33) : full) + 'px';
@@ -6447,29 +6444,27 @@
         row._ids = ids;            // the order shown, for the heading's play button
         style = ['cards', 'tiles'].includes(style) ? style : 'text';
         if (style === 'tiles') {
-            // phones: small tiles exactly like Recently played; wider screens: the station blocks
+            // the station blocks: a sideways row on wider screens; on phones
+            // stacked one under another, the whole shelf, like All stations
             const phone = window.matchMedia('(max-aspect-ratio: 8/10)').matches;
             const sig = 'tiles' + (phone ? ':phone' : '') + JSON.stringify(ids);
             if (row.dataset.sig !== sig) {
                 row.dataset.sig = sig;
                 row.textContent = '';
-                row.classList.remove('as-cards', 'as-text');
-                row.classList.add('as-tiles');
-                row.classList.toggle('as-small', phone);
-                if (phone) ids.forEach(id => row.appendChild(buildShelfTile(id)));
-                else ids.forEach(id => {
+                row.classList.remove('as-cards', 'as-text', 'as-small');
+                // phones: the row takes All stations' own grid class, so the blocks
+                // sit exactly as they do there (same edges, same 1px seams)
+                row.classList.toggle('as-tiles', !phone);
+                row.classList.toggle('as-stack', phone);
+                row.classList.toggle('streams-container', phone);
+                ids.forEach(id => {
                     const slot = document.createElement('div');
                     slot.className = 'shelf-block-slot';
                     slot.dataset.id = id;
                     row.appendChild(slot);
                 });
             }
-            if (phone) {
-                row.querySelectorAll('.shelf-tile').forEach(updateShelfTile);
-                syncShelfPlaying();
-            } else {
-                row.querySelectorAll('.shelf-block-slot').forEach(mirrorBlock);
-            }
+            row.querySelectorAll('.shelf-block-slot').forEach(mirrorBlock);
             return;
         }
         const parts = ids.map(id => [id, decodeHtmlEntities(info[id].bmoDesc || ''), info[id].logo || '']);
@@ -6715,7 +6710,7 @@
                        <span>${esc(song.station)}, ${esc(when(song.ts))}</span>
                    </div>`;
             item.innerHTML = `
-                ${song.artwork ? `<img class="heard-cover" loading="lazy" src="${esc(song.artwork)}" alt="">`
+                ${song.artwork ? `<img class="heard-cover" loading="lazy" decoding="async" src="${esc(coverThumb(song.artwork))}" alt="">`
                                : `<div class="heard-cover blank"></div>`}
                 <div class="heard-text">
                     <div class="heard-song">${esc(song.title)}</div>
@@ -6733,6 +6728,12 @@
             return item;
         }
         window.heardCard = makeItem;
+
+        // Apple's covers come at 600x600; the cards show them at 48-60px, so ask
+        // Apple for 180x180 (sharp on phones, about a tenth of the download)
+        function coverThumb(url) {
+            return /mzstatic\.com/.test(url) ? url.replace(/\/\d+x\d+(bb|cc)?\.(jpg|png|webp)$/, '/180x180bb.jpg') : url;
+        }
 
         // "More" at the end of the row: the next, older page of songs
         let shown = [];          // songs in the row, oldest last
@@ -6777,10 +6778,12 @@
                 .then(r => r.ok ? r.json() : [])
                 .then(songs => {
                     if (!Array.isArray(songs) || loadedMore) return;
-                    // station logos come from the station data; wait for it once
-                    const haveInfo = typeof info !== 'undefined' && info && Object.keys(info).length;
-                    const sig = songs.map(x => x.ts + x.title).join('|') + (haveInfo ? '+' : '');
-                    if (sig !== lastSig && menu.hidden) { lastSig = sig; render(songs); }
+                    // redraw only when the songs changed (a redraw reloads every cover)
+                    const sig = songs.map(x => x.ts + x.title).join('|');
+                    if (sig !== lastSig && menu.hidden) {
+                        lastSig = sig; render(songs);
+                        try { localStorage.setItem('heardSongs', JSON.stringify(songs)); } catch (e) {}
+                    }
                 })
                 .catch(() => {});
         }
@@ -6808,6 +6811,14 @@
         loadDaily();
         setInterval(loadDaily, 30 * 60 * 1000);   // picks up the new day's playlist
 
+        // show the last list right away while the fresh one loads
+        try {
+            const cached = JSON.parse(localStorage.getItem('heardSongs'));
+            if (Array.isArray(cached) && cached.length) {
+                lastSig = cached.map(x => x.ts + x.title).join('|');
+                render(cached);
+            }
+        } catch (e) {}
         load();
         setTimeout(load, 4000);            // again once station logos have loaded
         setInterval(load, 120000);         // new songs every couple of minutes
