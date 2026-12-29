@@ -3016,6 +3016,100 @@ def dna_shelves():
     return resp
 
 
+# ---------------------------------------------------------------- descriptions
+#
+# Station blurbs ("bmoDesc") live only here. irp.py reads this table each cycle
+# and writes the text into info.json, so the site, the app and Otis all show
+# the same thing. Edited at /dna/admin; /dna/descriptions.csv is the backup.
+# The table is filled once, when first made, from tools/descriptions_seed.json
+# (the blurbs that used to sit in irp.py).
+
+DESC_SEED = Path(__file__).resolve().parent / "tools" / "descriptions_seed.json"
+
+
+def _desc_ensure(conn):
+    import json
+    existed = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='descriptions'").fetchone()
+    conn.execute("CREATE TABLE IF NOT EXISTS descriptions ("
+                 "station TEXT PRIMARY KEY, description TEXT NOT NULL, updated REAL)")
+    if not existed:
+        try:
+            seed = json.loads(DESC_SEED.read_text())
+        except Exception:
+            seed = {}
+        now = _time.time()
+        for station, text in seed.items():
+            if isinstance(text, str) and text.strip():
+                conn.execute("INSERT OR IGNORE INTO descriptions VALUES (?, ?, ?)", (station, text.strip(), now))
+    conn.commit()
+
+
+def _desc_load(conn):
+    _desc_ensure(conn)
+    return {r[0]: r[1] for r in conn.execute("SELECT station, description FROM descriptions ORDER BY station")}
+
+
+@app.route("/dna/descriptions", methods=["GET", "POST", "OPTIONS"])
+def dna_descriptions():
+    """GET: {station: blurb}. POST (X-Admin-Key): {station: blurb, ...}; an
+    empty blurb removes that station's. Returns the whole set after saving."""
+    if request.method == "OPTIONS":
+        resp = app.make_response(("", 204))
+    elif request.method == "POST":
+        body = request.get_json(silent=True)
+        if not _admin_ok(request.headers.get("X-Admin-Key", "")):
+            resp = jsonify({"error": "bad key"}); resp.status_code = 403
+        elif not isinstance(body, dict):
+            resp = jsonify({"error": "expected {station: blurb}"}); resp.status_code = 400
+        else:
+            conn = _conn()
+            try:
+                _desc_ensure(conn)
+                now = _time.time()
+                with conn:
+                    for station, text in list(body.items())[:500]:
+                        station = str(station).strip()[:120]
+                        text = str(text or "").strip()[:2000]
+                        if not station:
+                            continue
+                        if text:
+                            conn.execute("INSERT INTO descriptions VALUES (?, ?, ?) "
+                                         "ON CONFLICT(station) DO UPDATE SET description = excluded.description, "
+                                         "updated = excluded.updated", (station, text, now))
+                        else:
+                            conn.execute("DELETE FROM descriptions WHERE station = ?", (station,))
+                resp = jsonify(_desc_load(conn))
+            finally:
+                conn.close()
+    else:
+        conn = _conn()
+        try:
+            resp = jsonify(_desc_load(conn))
+        finally:
+            conn.close()
+    resp.headers["Access-Control-Allow-Origin"] = "*"
+    resp.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Admin-Key"
+    resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.route("/dna/descriptions.csv")
+def dna_descriptions_csv():
+    conn = _conn()
+    try:
+        rows = _desc_load(conn)
+    finally:
+        conn.close()
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["station", "description"])
+    for station, text in rows.items():
+        w.writerow([station, text])
+    return Response(buf.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": "attachment; filename=descriptions.csv"})
+
+
 @app.route("/dna/admin")
 def dna_admin():
     return Response(ADMIN_PAGE, mimetype="text/html")
@@ -3058,12 +3152,25 @@ input[type=text],input[type=password]{font:inherit;border:1px solid #ddd;padding
 .autonote{color:#666;align-self:center}
 .add input{flex:1}
 #login{display:flex;gap:8px;align-items:center}
+#dbar{display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap;position:sticky;top:0;background:#fff;padding:8px 0;z-index:5}
+#dbar label{display:flex;gap:4px;align-items:center}
+#dstatus{color:#666}
+.drow{display:grid;grid-template-columns:44px 200px 1fr;gap:10px;align-items:start;padding:8px 0;border-top:1px solid #eee}
+.drow img{width:44px;height:44px;object-fit:cover;border:1px solid #e5e5e5;display:block}
+.drow .dn{font-family:"Archivo SemiBold"}
+.drow .dn small{display:block;font-family:"Archivo Light";color:#999}
+.drow textarea{font:inherit;width:100%;min-height:54px;border:1px solid #ddd;padding:6px 8px;resize:vertical}
+.drow.changed textarea{border-color:#111;background:#ffffe0}
 </style></head><body>
 <h1>Shelves</h1>
 <div id="login"><input id="key" type="password" placeholder="Admin key"><button id="go" class="primary">Open</button><span id="loginmsg"></span></div>
 <div id="app" hidden>
   <div id="bar"><button id="save" class="primary">Save</button><button id="new">New shelf</button><span id="status"></span></div>
   <div id="list"></div>
+  <h1 style="margin-top:36px">Descriptions</h1>
+  <p class="note">The blurb for each station, used on the site, the app and Otis. Changes show up within a minute or two of saving. <a href="/dna/descriptions.csv">Download all as CSV</a></p>
+  <div id="dbar"><input id="dfilter" type="text" placeholder="Filter stations"><label><input type="checkbox" id="dmissing"> Only stations without one</label><button id="dsave" class="primary">Save descriptions</button><span id="dstatus"></span></div>
+  <div id="dlist"></div>
 </div>
 <datalist id="stations"></datalist>
 <script>
@@ -3076,7 +3183,7 @@ document.getElementById('key').value = KEY;
 
 function setStatus(t){ $('#status').textContent = t; }
 function markDirty(){ dirty = true; setStatus('Unsaved changes'); }
-window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', e => { if (dirty || Object.keys(dchanges || {}).length) { e.preventDefault(); e.returnValue = ''; } });
 
 async function open_(){
   KEY = $('#key').value.trim();
@@ -3089,10 +3196,52 @@ async function open_(){
     .map(n => `<option value="${n.replace(/"/g,'&quot;')}">`).join('');
   $('#login').hidden = true; $('#app').hidden = false;
   render(); setStatus('');
+  loadDescs();
 }
 $('#go').onclick = open_;
 $('#key').addEventListener('keydown', e => { if (e.key === 'Enter') open_(); });
 if (KEY) open_();
+
+// ---------------- descriptions
+let descs = {}, dchanges = {};
+async function loadDescs(){
+  descs = await (await fetch('/dna/descriptions?x=' + Math.random())).json();
+  dchanges = {}; renderDescs();
+}
+function renderDescs(){
+  const q = $('#dfilter').value.trim().toLowerCase(), missing = $('#dmissing').checked;
+  const names = Object.keys(stations).sort((a,b) => a.localeCompare(b))
+    .filter(n => !q || n.toLowerCase().includes(q))
+    .filter(n => !missing || !(n in dchanges ? dchanges[n] : descs[n]));
+  const list = $('#dlist'); list.innerHTML = '';
+  names.forEach(n => {
+    const st = stations[n] || {};
+    const row = document.createElement('div');
+    row.className = 'drow' + (n in dchanges ? ' changed' : '');
+    row.innerHTML = `<img alt=""><div class="dn"></div><textarea></textarea>`;
+    if (st.logo) row.querySelector('img').src = st.logo; else row.querySelector('img').style.visibility = 'hidden';
+    row.querySelector('.dn').textContent = n;
+    if (st.hidden) row.querySelector('.dn').insertAdjacentHTML('beforeend', '<small>hidden</small>');
+    const ta = row.querySelector('textarea');
+    ta.value = n in dchanges ? dchanges[n] : (descs[n] || '');
+    ta.oninput = () => {
+      if (ta.value.trim() === (descs[n] || '')) delete dchanges[n]; else dchanges[n] = ta.value;
+      row.classList.toggle('changed', n in dchanges);
+      $('#dstatus').textContent = Object.keys(dchanges).length ? Object.keys(dchanges).length + ' unsaved' : '';
+    };
+    list.appendChild(row);
+  });
+}
+$('#dfilter').oninput = renderDescs;
+$('#dmissing').onchange = renderDescs;
+$('#dsave').onclick = async () => {
+  if (!Object.keys(dchanges).length) return;
+  $('#dstatus').textContent = 'Saving…';
+  const r = await fetch('/dna/descriptions', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Admin-Key': KEY}, body: JSON.stringify(dchanges)});
+  if (!r.ok) { $('#dstatus').textContent = 'Save failed (' + r.status + ')'; return; }
+  descs = await r.json(); dchanges = {}; renderDescs();
+  $('#dstatus').textContent = 'Saved ' + new Date().toLocaleTimeString();
+};
 
 function chip(name, sh){
   const st = stations[name];
@@ -3134,7 +3283,7 @@ function render(){
     if (sh.auto) {
       // filled by the site from each station's `added` date
       el.querySelector('.del').remove(); el.querySelector('.add').remove();
-      chips.innerHTML = '<span class="autonote">Automatic: the 12 newest stations by their added date in irp.py.</span>';
+      chips.innerHTML = '<span class="autonote">Automatic: the 5 newest stations by their added date in irp.py.</span>';
       list.appendChild(el);
       wireShelfDrag(el, i);
       return;

@@ -326,12 +326,12 @@
         </div>
 
         <!-- card shelves: Recently added, then the hand-picked ones (edited at /dna/admin) -->
-        <div id="shelf-stack" lang="en" hidden>   <!-- lang lets long titles hyphenate -->
+        <div id="shelf-stack" hidden>
             <!-- Recently added is one of the shelves: on/off, name and place are set at /dna/admin -->
             <div id="picked-shelves">
                 <div id="added" class="card-shelf" hidden>
-                    <div class="shelf-label">Recently added</div>
-                    <div id="added-row" class="card-row"></div>
+                    <div class="category-header shelf-label">Recently added</div>
+                    <p id="added-row" class="card-row"></p>
                 </div>
             </div>
         </div>
@@ -2809,86 +2809,26 @@
         .dark #heard-menu a { color: #fff; }
         .dark #heard-menu a:hover { color: #000; }
 
-        /* ---- card shelves: Recently added + the hand-picked ones ----
-           The Otis grid: a logo tile is 2 columns wide, a station with show art on
-           air gets 4 (double width, same height) with its logo as a badge. Dense
-           flow back-fills gaps. Each shelf's label sits over its top-left corner. */
-        #shelf-stack { display: flex; flex-direction: column; gap: 20px; margin: 36px 0 20px; }
-        #shelf-stack[hidden] { display: none; }   /* no shelf showing: no extra space either */
+        /* ---- shelves: Recently added + the hand-picked ones ----
+           Text only: a normal section heading, then one paragraph where each
+           station is its name (Archivo) followed by its blurb (Favorit), same size.
+           Click a station for its info modal. */
+        #shelf-stack[hidden] { display: none; }
         #picked-shelves { display: contents; }
-        .card-shelf { position: relative; }
+        .card-shelf { margin-bottom: 20px; }
         .card-shelf[hidden] { display: none; }
-        .shelf-label {
-            position: absolute; top: 0; left: 0; z-index: 4; pointer-events: none;
-            padding: 3px 8px 4px 8px; background: #ffff00; color: #000;
-            font-family: 'Favorit'; font-size: 10pt; letter-spacing: -0.05em; line-height: 1.2;
-        }
-        /* one row that scrolls sideways; the label stays put over the left edge */
         .card-row {
-            --u: 46px; --g: 8px;                       /* a logo tile = 2u + g = 100px, as Recently played */
-            display: grid; grid-auto-flow: column; grid-auto-columns: var(--u); gap: var(--g);
-            overflow-x: auto; overflow-y: hidden;
-            scrollbar-width: none; -webkit-overflow-scrolling: touch;
+            margin: 8px 0 0;
+            font-size: 10pt; line-height: 1.5; letter-spacing: -0.02em;
         }
-        .card-row::-webkit-scrollbar { display: none; }
-        .ptile {
-            grid-column: span 2; position: relative; min-width: 0;
-            display: flex; flex-direction: column; gap: 4px; cursor: pointer;
-            user-select: none; -webkit-user-select: none;
-        }
-        .ptile.wide { grid-column: span 4; }
-        .ptile .art {
-            position: relative; display: block; width: 100%; height: calc(2 * var(--u) + var(--g));
-            background: rgb(243, 243, 243); overflow: hidden;
-        }
-        .ptile .art > img {
-            width: 100%; height: 100%; object-fit: cover; display: block;
-            box-sizing: border-box; border: 1px solid rgb(243, 243, 243);   /* keeps white logos visible */
-        }
-        .ptile .badge {
-            position: absolute; left: 8px; bottom: 8px; width: 25%; aspect-ratio: 1 / 1;
-            max-width: calc(var(--u) + var(--g) / 2); overflow: hidden; background: rgb(243, 243, 243);
-        }
-        .ptile .badge img { width: 100%; height: 100%; object-fit: cover; display: block; }
-        .ptile .play {
-            position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
-            z-index: 2; pointer-events: none;
-        }
-        .ptile .play svg { width: 46%; height: 46%; max-width: 72px; max-height: 72px; }
-        .ptile .nm-row { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
-        .ptile .nm {
-            flex: 1; min-width: 0; white-space: nowrap; overflow: hidden;
-            font-family: 'Archivo Bold'; font-size: 10pt; letter-spacing: -0.02em; line-height: 1.2;   /* = song names */
-        }
-        .ptile .pinfo { flex: 0 0 auto; font-size: 9pt; opacity: 0; padding-right: 2px; }
-        .ptile .sub {
-            white-space: nowrap; overflow: hidden; margin-top: -3px;
-            font-family: 'Favorit'; font-size: 8pt; line-height: 1.3; opacity: 0.7;
-        }
-        .ptile.offline { opacity: 0.5; }
-        .ptile.playing { background-color: #FFFF00; color: #000; }
+        .tentry { cursor: pointer; }
+        .tentry .tname { font-family: 'Archivo Bold'; }
+        .tentry .tdesc { font-family: 'Favorit'; letter-spacing: -0.04em; margin-left: 0.2em; }
+        .tentry.playing .tname { background-color: #FFFF00; color: #000; }
         @media (hover: hover) {
-            .ptile:hover { background-color: #FFFF00; color: #000; }
-            .ptile:hover .play { display: flex; }
-            .ptile:hover .pinfo { opacity: 0.7; }
-            .ptile .pinfo:hover { opacity: 1; }
+            .tentry:hover .tname { background-color: #FFFF00; color: #000; }
         }
-        @media (min-aspect-ratio: 8/10) {
-            .shelf-label { font-size: 12pt; }
-            .ptile .nm { font-size: 11pt; }
-            .ptile .sub { font-size: 9pt; }
-        }
-        /* phones: columns sized so 8 fill the screen (4 logos, 2 shows, or 1 show + 2 logos in view) */
-        @media (max-aspect-ratio: 8/10) {
-            .card-shelf { container-type: inline-size; }
-            .card-row { --g: 6px; grid-auto-columns: calc((100cqw - 7 * var(--g)) / 8); }
-            .ptile .art { height: calc((100cqw - 7 * var(--g)) / 4 + var(--g)); }
-        }
-        .dark .shelf-label { background: #000; color: #fff; }
-        .dark .ptile { color: #fff; }
-        .dark .ptile .art, .dark .ptile .badge { background: var(--panel); }
-        .dark .ptile .art > img { border-color: #1c1c1c; }
-        .dark .ptile.playing, .dark .ptile:hover { color: #000; }
+        .dark .tentry.playing .tname, .dark .tentry:hover .tname { color: #000; }
 
         /* ---- recently played shelf ---- */
         #shelves { margin-bottom: 20px; }
@@ -6161,7 +6101,7 @@
         const audio = document.getElementById('player-audio');
         const current = document.getElementById('player').dataset.id;
         const on = audio && !audio.paused;
-        document.querySelectorAll('.shelf-tile, .ptile').forEach(t =>
+        document.querySelectorAll('.shelf-tile, .tentry').forEach(t =>
             t.classList.toggle('playing', on && t.dataset.id === current));
     }
 
@@ -6200,83 +6140,60 @@
     }
 
     /* ================= RECENTLY ADDED =================
-       The 12 newest visible stations by their `added` date (set in irp.py).
+       The 5 newest visible stations by their `added` date (set in irp.py).
        Only stations with a bmoDesc. Click a card for the station's info modal. */
-    const ADDED_MAX = 12;
+    const ADDED_MAX = 5;
 
-    // Otis-style tile: logo (2 columns), or show art (4 columns) with the logo as a badge
-    function buildPickTile(id) {
-        const t = document.createElement('div');
-        t.className = 'ptile';
-        t.dataset.id = id;
-        t.innerHTML = `
-            <span class="art"><span class="play"><svg viewBox="0 0 100 100" aria-hidden="true">
-                <polygon points="30,20 30,80 75,50" fill="white" stroke="black" stroke-width="2"/></svg></span></span>
-            <span class="nm-row"><span class="nm"></span><span class="pinfo" title="About this station">ⓘ</span></span>
-            <span class="sub"></span>`;
-        t.querySelector('.pinfo').addEventListener('click', e => { e.stopPropagation(); openModal(id); });
-        t.addEventListener('click', () => chooseStation(id));
-        return t;
-    }
-
-    function updatePickTile(t) {
-        const id = t.dataset.id, s = info[id];
-        if (!s) return;
-        const show = s.status !== 'Offline' && s.showLogo && s.showLogo !== s.logo ? s.showLogo : null;
-        const art = t.querySelector('.art');
-        const key = `${show || ''}|${s.logo || ''}`;
-        if (art.dataset.key !== key) {          // swap images only when they change
-            art.dataset.key = key;
-            art.querySelectorAll(':scope > img, .badge').forEach(e => e.remove());
-            const play = art.querySelector('.play');
-            const eager = [...t.parentElement.children].indexOf(t) < 10;   // roughly what's in view
-            const logoImg = () => {
-                const i = document.createElement('img');
-                i.alt = ''; i.decoding = 'async'; i.loading = eager ? 'eager' : 'lazy';
-                if (s.logo) i.src = s.logo;
-                return i;
-            };
-            if (show) {
-                t.classList.add('wide');
-                const a = document.createElement('img');
-                a.alt = ''; a.decoding = 'async'; a.loading = eager ? 'eager' : 'lazy'; a.src = show;
-                const badge = document.createElement('span');
-                badge.className = 'badge';
-                badge.append(logoImg());
-                a.onerror = () => { t.classList.remove('wide'); badge.remove(); a.replaceWith(logoImg()); };
-                art.insertBefore(a, play); art.insertBefore(badge, play);
-            } else {
-                t.classList.remove('wide');
-                art.insertBefore(logoImg(), play);
-            }
+    // "A hidden gem..." -> "a hidden gem..." so it reads on from the name, unless the
+    // first word is a proper noun: a possessive (Oakland's), inner capitals (McGill's),
+    // part of the station's name (Datafruits), or one of our cities (Chicago-based, New York)
+    let shelfCities = null;
+    function blurbAfterName(id, desc) {
+        desc = desc.trim();
+        const words = desc.split(/\s+/);
+        const bare = w => (w || '').replace(/[^A-Za-zÀ-ÿ'’-]/g, '').replace(/['’]s$/, '').replace(/-.*$/, '');
+        const first = bare(words[0]);
+        if (!first || first[0] !== first[0].toUpperCase()) return desc;
+        if (!shelfCities) {
+            shelfCities = new Set();
+            Object.values(info).forEach(v => [v.homeLocation, v.location].forEach(c => c && shelfCities.add(c.toLowerCase())));
         }
-        shelfMarquee(t.querySelector('.nm'), id);
-        shelfMarquee(t.querySelector('.sub'), decodeHtmlEntities(s.bmoDesc || s.homeLocation || s.location || ''));   // the station's blurb, scrolling
-        t.classList.toggle('offline', s.status === 'Offline');
+        const nameWords = id.toLowerCase().split(/[^a-z0-9À-ÿ]+/);
+        const proper =
+            /['’]s\b/.test(words[0]) ||
+            /^[A-Z][^\s]*['’]s\b/.test(words[1] || '') ||            // New Zealand's
+            /[A-Z]/.test(first.slice(1)) ||
+            (first.length > 1 && nameWords.includes(first.toLowerCase())) ||
+            shelfCities.has(first.toLowerCase()) ||
+            shelfCities.has((first + ' ' + bare(words[1])).toLowerCase());
+        return proper ? desc : desc[0].toLowerCase() + desc.slice(1);
     }
 
-    // keeps tiles in place between refreshes; only the station list changing rebuilds the order
+    // a shelf as one paragraph: "Name, a hidden gem... Name, ..."
     function fillCardRow(row, ids) {
-        const sig = ids.join('|');
-        if (row.dataset.sig !== sig) {
-            const existing = {};
-            row.querySelectorAll('.ptile').forEach(t => existing[t.dataset.id] = t);
-            ids.forEach(id => row.appendChild(existing[id] || buildPickTile(id)));
-            Object.keys(existing).forEach(id => { if (!ids.includes(id)) existing[id].remove(); });
+        const parts = ids.map(id => [id, blurbAfterName(id, decodeHtmlEntities(info[id].bmoDesc || ''))]);
+        const sig = JSON.stringify(parts);
+        if (row.dataset.sig !== sig) {          // rebuild only when a station or blurb changes
             row.dataset.sig = sig;
-        }
-        row.querySelectorAll('.ptile').forEach(updatePickTile);
-        syncShelfPlaying();
-        // a scroll measured before the web fonts load loops a few px off and visibly
-        // snaps back each cycle; measure again once they're in
-        if (document.fonts && document.fonts.status !== 'loaded' && !row._fontWait) {
-            row._fontWait = true;
-            document.fonts.ready.then(() => {
-                row._fontWait = false;
-                row.querySelectorAll('.ptile .nm, .ptile .sub').forEach(el => el._mqText = null);
-                row.querySelectorAll('.ptile').forEach(updatePickTile);
+            row.textContent = '';
+            parts.forEach(([id, desc], i) => {
+                const e = document.createElement('span');
+                e.className = 'tentry';
+                e.dataset.id = id;
+                const nm = document.createElement('span');
+                nm.className = 'tname';
+                nm.textContent = id;
+
+                const ds = document.createElement('span');
+                ds.className = 'tdesc';
+                ds.textContent = desc;
+                e.append(nm, ', ', ds);
+                e.addEventListener('click', () => openModal(id));
+                if (i) row.append(' ');
+                row.append(e);
             });
         }
+        syncShelfPlaying();
     }
 
     function renderRecentlyAdded() {
@@ -6338,7 +6255,7 @@
                 sec = document.createElement('div');
                 sec.className = 'picked-shelf card-shelf';
                 sec.dataset.shelf = key;
-                sec.innerHTML = `<div class="shelf-label"></div><div class="card-row"></div>`;
+                sec.innerHTML = `<div class="category-header shelf-label"></div><p class="card-row"></p>`;
             }
             const header = sec.querySelector('.shelf-label');
             if (header.textContent !== sh.title) header.textContent = sh.title;
@@ -6378,7 +6295,7 @@
         window.addEventListener('resize', () => {
             clearTimeout(rt);
             rt = setTimeout(() => {
-                document.querySelectorAll('.shelf-name, .shelf-oneliner, .ptile .nm, .ptile .sub').forEach(el => el._mqText = null);
+                document.querySelectorAll('.shelf-name, .shelf-oneliner').forEach(el => el._mqText = null);
                 renderShelves();
             }, 200);
         });

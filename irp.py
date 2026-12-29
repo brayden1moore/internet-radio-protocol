@@ -24,10 +24,30 @@ import pytz
 import re
 import io
 import os
+import sqlite3
 
 logging.disable()
 
 TIMEOUT = 15
+
+# ---- station blurbs: read from plays.db's `descriptions` table (see dna.py)
+DESC_DB = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'plays.db')
+_desc_cache = None
+
+def load_descriptions():
+    """{station: blurb} from plays.db, or the last good set if the read fails
+    (None before the first good read)."""
+    global _desc_cache
+    try:
+        conn = sqlite3.connect(f'file:{DESC_DB}?mode=ro', uri=True, timeout=2)
+        try:
+            rows = conn.execute("SELECT station, description FROM descriptions").fetchall()
+        finally:
+            conn.close()
+        _desc_cache = {station: text for station, text in rows if text}
+    except Exception as e:
+        print('descriptions read failed:', e)
+    return _desc_cache
 
 with open('cri_ids.json','r') as f:
     cri = json.load(f)
@@ -2054,7 +2074,6 @@ Stream(
         about = "Worldwide FM curates and champions underground music, stories and culture from around the world. We showcase diverse and emerging talent. We build connections between artists, listeners and music communities. Our mission is to support and encourage the development of music cultures that originate from local, independent and community-driven moments around the world. Our radio programming, content production and special projects explore and connect the evolving diversity of global creativity across music. Founded in 2016 by internationally renowned DJ and broadcaster Gilles Peterson, we’re an independent community of music lovers, creators and organisers in nearly every corner of the world.",
         support_link = "https://www.worldwidefm.net/membership",
         insta_link = "https://www.instagram.com/worldwide.fm",
-        bmo_desc='Jazz and soul heavy London-based station with an ear for global music. '
 ),
 Stream(
         name = "Soho Radio",
@@ -2070,7 +2089,6 @@ Stream(
         about = "From its grass-roots founding in 2014, Soho Radio has grown to be an influential voice and amplifier for music and culture, bringing together people from Soho, London, the UK and globally. We are an online radio station broadcasting 250+ shows a month live from Soho and from New York to the world.",
         support_link = "https://sohoradiolondon.store",
         insta_link = "https://www.instagram.com/sohoradio/",
-        bmo_desc="Crowd-pleasing selections across jazz, soul, rock, and more from this beloved London station."
 ),
 Stream(
         name = "Cashmere Radio",
@@ -2089,7 +2107,6 @@ Stream(
         bandcamp_link = "https://cashmereradio.bandcamp.com/",
         soundcloud_link = "https://www.mixcloud.com/CashmereRadio/",
         archive_link = "https://www.mixcloud.com/CashmereRadio/",
-        bmo_desc="A heady German station playing a broad range of imaginative sounds from 80s Egyptian pop to 2020s experimental ambient to live spoken word."
 ),
 Stream(
         name = "Refuge Worldwide",
@@ -2126,7 +2143,6 @@ Stream(
         bandcamp_link = None,
         soundcloud_link = None,
         archive_link = None,
-        bmo_desc = "Fascinating African music and poetry selections from boundary-pushing arts platform Chimurenga."
 ),
 Stream(
         name = "BFF.fm",
@@ -2146,7 +2162,6 @@ Stream(
         soundcloud_link = None,
         archive_link = None,
         song_basis = True,
-        bmo_desc = "A fun mix of underground and classic alternative music selected by a range of Bay Area DJs."
 ),
 Stream(
         name = "Bloop Radio",
@@ -2185,7 +2200,6 @@ Stream(
         soundcloud_link = "https://soundcloud.com/radiockut",
         archive_link = "https://soundcloud.com/radiockut",
         category='Student',
-        bmo_desc = "McGill's campus radio is one of North America's best. Solid, long running indie rock and reggae shows, and well curated music throughout." 
 ),
 Stream(
         name = "Clyde Built Radio",
@@ -2241,7 +2255,6 @@ Stream(
         bandcamp_link = None,
         soundcloud_link = None,
         archive_link = None,
-        bmo_desc="Heads will know Do!!You!!! has some of the most consistently high-quality, thoughtfully dug selections from some of the most experienced DJs in London. Disco, soul, house, downtempo, it's all good."
 ),
 Stream(
         name = "Dublab",
@@ -2260,7 +2273,6 @@ Stream(
         bandcamp_link = None,
         soundcloud_link = None,
         archive_link = "https://www.mixcloud.com/dublab/",
-        bmo_desc = "The best of the west. Thoughtfully curated selections around the genre spectrum, from deep soul cuts to the frontier of electronic experimentation." 
 ),
 Stream(
         name = "Fault Radio",
@@ -2298,7 +2310,6 @@ Stream(
         bandcamp_link = None,
         soundcloud_link = "https://soundcloud.com/hkcrlive",
         archive_link = "https://soundcloud.com/hkcrlive",
-        bmo_desc="Often exploring the fringes of electronic music, Hong Kong Community Radio is a prime example of boundary-pushing internet radio."
 ),
 Stream(
         name = "HydeFM",
@@ -2335,7 +2346,6 @@ Stream(
         bandcamp_link = None,
         soundcloud_link = None,
         archive_link = None,
-        bmo_desc="A Guadalajaran outfit blasting hard-hitting dance music 24/7."
 ),
 Stream(
         name = "KEXP",
@@ -2356,7 +2366,6 @@ Stream(
         archive_link = None,
         hidden= False,
         song_basis= True,
-        bmo_desc="Your mom's favorite station on One Radio for good reason. A west coast institution playing the best in safe-for-radio selections across alt, rock, and pop."
 ),
 Stream(
         name = "KJazz",
@@ -2418,7 +2427,6 @@ Stream(
         genres = ['Student'],
         category='Student',
         song_basis=True,
-        bmo_desc="A solid San Francisco college radio station playing primarily alt rock."
 ),
 Stream(
         name = "KWSX",
@@ -2435,7 +2443,6 @@ Stream(
         soundcloud_link = None,
         archive_link = None,
         song_basis = True,
-        bmo_desc='In and of the internet, KWSX is like a nonstop playlist made for you by an online friend with impeccable taste.'
 ),
 Stream(
         name = "Kiosk Radio",
@@ -2454,7 +2461,6 @@ Stream(
         bandcamp_link = None,
         soundcloud_link = None,
         archive_link = None,
-        bmo_desc='Broadcasting from a wood shack in a Brussels park, Kiosk DJs play electronic music to make you move.'
 ),
 Stream(
         name = "Kool FM",
@@ -2473,7 +2479,6 @@ Stream(
         bandcamp_link = None,
         soundcloud_link = None,
         archive_link = None,
-        bmo_desc = "Non-stop jungle and dnb with raucous hosts who have no fear of the mic. It's what pirate radio was meant to be."
 ),
 Stream(
         name = "LYL Radio",
@@ -2510,7 +2515,6 @@ Stream(
         bandcamp_link = None,
         soundcloud_link = None,
         archive_link = "https://www.mixcloud.com/lowergrandradio/",
-        bmo_desc = "Oakland's best DJs playing a broad range of pop, dance, alt, and electronic music for a long-running local institution."
 ),
 Stream(
         name = "Monotonic Radio",
@@ -2565,7 +2569,6 @@ Stream(
         bandcamp_link = None,
         soundcloud_link = None,
         archive_link = "https://www.nts.live/shows",
-        bmo_desc = "The standard for internet radio. Top-tier, genre-agnostic curation that balances experimentation with deep appreciation for the timeless."
 ),
 Stream(
         name = "NTS 2",
@@ -2584,7 +2587,6 @@ Stream(
         bandcamp_link = None,
         soundcloud_link = None,
         archive_link = "https://www.nts.live/shows",
-        bmo_desc = "The standard for internet radio. Top-tier, genre-agnostic curation that balances experimentation with deep appreciation for the timeless."
 ),
 Stream(
         name = "Noods Radio",
@@ -2603,7 +2605,6 @@ Stream(
         bandcamp_link = "https://dummyhand.bandcamp.com",
         soundcloud_link = "https://www.mixcloud.com/NoodsRadio/",
         archive_link = "https://www.mixcloud.com/NoodsRadio/",
-        bmo_desc="A Bristol-based station playing a mix of sounds that internet radio lovers will welcome with well-curated, sometimes off-kilter music."
 ),
 Stream(
         name = "Oroko Radio",
@@ -2622,7 +2623,6 @@ Stream(
         bandcamp_link = None,
         soundcloud_link = None,
         archive_link = None,
-        bmo_desc="A Ghanaian outfit featuring bright sounds from and influenced by the African continent."
 ),
 Stream(
         name = "Particle FM",
@@ -2678,7 +2678,6 @@ Stream(
         bandcamp_link = None,
         soundcloud_link = None,
         archive_link = None,
-        bmo_desc = "High quality Palestine-based radio with a focus on global sounds."
 ),
 Stream(
         name = "Radio Banda Larga",
@@ -2789,7 +2788,6 @@ Stream(
         soundcloud_link = 'https://soundcloud.com/radiosygma',
         archive_link = 'https://soundcloud.com/radiosygma',
         genres = ['Experimental'],
-        bmo_desc = "A favorite for ambient music. You are guaranteed to hear something you've never even dreamed of. A wealth of inspiration."
 ),
 Stream(
         name = "Rinse FR",
@@ -2826,7 +2824,6 @@ Stream(
         bandcamp_link = None,
         soundcloud_link = None,
         archive_link = None,
-        bmo_desc = "A pirate radio OG highlighting cuts bubbling up from London's dance music innovators."
 ),
 Stream(
         name = "SF 10-33",
@@ -2864,7 +2861,6 @@ Stream(
         bandcamp_link = None,
         soundcloud_link = None,
         archive_link = None,
-        bmo_desc = "Solid, egoless dance music from Bristol's underground."
 ),
 Stream(
         name = "Shared Frequencies",
@@ -2957,7 +2953,6 @@ Stream(
         bandcamp_link = None,
         soundcloud_link = None,
         archive_link = None,
-        bmo_desc="Prepare yourself for frenetic breaks and booming footwork from this high-energy London-based station."
 ),
 Stream(
         name = "SutroFM",
@@ -3051,7 +3046,6 @@ Stream(
         soundcloud_link = None,
         archive_link = None,
         category='Student',
-        bmo_desc = "The best in college radio, NYU's campus station has consistently been at the forefront of new and underground music."
 ),
 Stream(
         name = "We Are Various",
@@ -3145,7 +3139,6 @@ Stream(
         soundcloud_link = "",
         archive_link = "",
         hidden = False,
-        bmo_desc='Diverse dance music (and occasionally pop) from this popular Brazilian station.'
 ),
 Stream(
         name = "Radio Relativa",
@@ -3164,7 +3157,6 @@ Stream(
         bandcamp_link = "",
         soundcloud_link = "https://soundcloud.com/radio-relativa",
         archive_link = "https://soundcloud.com/radio-relativa",
-        bmo_desc='A Madrid-based station that pulls from the depths to uncover hidden gems wherever it goes, from ambient to electro pop.'
 ),
 Stream(
         name = "Radio Vilnius",
@@ -3185,7 +3177,6 @@ Stream(
         archive_link = "",
         hidden=False,
         song_basis = True,
-        bmo_desc='A Lithuanian station made to make you wonder "where has this song been all my life?" If you catch Radio Vilnius at the right time for you, you will understand.'
 ),
 Stream(
         name = "Rukh Radio",
@@ -3204,7 +3195,6 @@ Stream(
         bandcamp_link = "",
         soundcloud_link = "https://www.soundcloud.com/rukh-radio",
         archive_link = "https://www.soundcloud.com/rukh-radio",
-        bmo_desc = "If you aren't from Ukraine, you've likely never heard Rukh's rare alt rock selections, and you'll be thankful once you do."
 )
 ,
 Stream(
@@ -3244,7 +3234,6 @@ Stream(
         genres = ['Student'],
         category='Student',
         song_basis=True,
-        bmo_desc="An example of solid American college radio. Good, pleasant curation by students who care about the art."
 ),
 Stream(
         name = "WKCR",
@@ -3265,7 +3254,6 @@ Stream(
         category = 'Student',
         status = 'Live',
         song_basis = True,
-        bmo_desc="Columbia's campus radio is one of the US's longest-running college stations and a prime source for jazz music."
 ),
 Stream(
         name = "Datafruits FM",
@@ -3280,7 +3268,6 @@ Stream(
         insta_link = "https://www.instagram.com/datafruits",
         tuner_only = False,
         status = 'Live',
-        bmo_desc="Datafruits invites listeners into a freakish corner of internet radio where truly anything goes. Noisy dance, schizophrenic pop, beeps. Your ears will cry red tears of joy."
 ),
 Stream(
         name = "WCFM",
@@ -3316,7 +3303,6 @@ Stream(
         about = '"To chunt is divine"',
         support_link = "https://ra.co/promoters/118280",
         insta_link = "https://www.instagram.com/chuntongo",
-        bmo_desc="A quirky London outfit playing equal parts balearic pop and club bangers."
 ),
 Stream(
         name = 'Palanga Street',
@@ -3332,7 +3318,6 @@ Stream(
         about = 'PSR is an independent community radio based in Vilnius, Lithuania. Established in 2017 in a flat on Palanga Street, we embraced a DIY philosophy that continues to inspire us to this day and fuels the engagement of our community. As a voluntary team we strive to foster a safe and inclusive environment for the creation of free cultural expression locally and online.',
         support_link = 'https://palanga.live/donate',
         insta_link = 'https://www.instagram.com/palanga_street_radio/',
-        bmo_desc='As Independent Community Radio Network co-founders, Palanga Street is an important fixture of international internet radio, and its playful and eclectic curation embodies it well.'
 ),
 Stream(
         name = 'Dublin Digital Radio',
@@ -3382,7 +3367,6 @@ Stream(
         archive_link = 'https://soundcloud.com/tirkultura',
         insta_link = 'https://www.instagram.com/tirkultura/',
         song_basis = True,
-        bmo_desc='Beautiful, often airy and melancholic sounds for curious minds playing from Riga, Latvia.'
 ),
 Stream(
         name = 'Seyðisfjörður Community Radio',
@@ -3399,7 +3383,6 @@ Stream(
         support_link = 'https://www.lungaschool.is/en/collaborators',
         insta_link = 'https://www.instagram.com/seydisfjordur.community.radio/',
         song_basis = True,
-        bmo_desc = "Beautiful, mind-expanding, and deeply rare selections from Iceland's eastern tip."
 ),
 Stream(
         name = 'Lahmacun',
@@ -3416,7 +3399,6 @@ Stream(
         support_link = 'https://lahmacun.hu/donate',
         insta_link = 'http://instagram.com/lahmacunradio',
         bandcamp_link = 'https://lahmacunradio.bandcamp.com/',
-        bmo_desc="Boundary-pushing, scrappy radio station based in Hungary's capital city.",
         hidden=True
 ),
 Stream(
@@ -3452,7 +3434,6 @@ Stream(
         insta_link = 'https://www.instagram.com/20ftradio/?hl=en',
         soundcloud_link = 'https://soundcloud.com/20ft_radio',
         archive_link = 'https://soundcloud.com/20ft_radio',
-        bmo_desc="Dance-heavy radio outfit based in Kyiv."
 ),
 Stream(
         name = 'Parea Radio',
@@ -3537,7 +3518,6 @@ Stream(
         insta_link = 'https://www.instagram.com/zabrijradio/',
         genres = ['Balkan'],
         song_basis = True,
-        bmo_desc = "A goldmine of Balkan pop and rock from Croatia's capital city."
 ),
 Stream(
         name = 'Zone Est Radio',
@@ -3556,7 +3536,6 @@ Stream(
         soundcloud_link = 'https://soundcloud.com/zoneestradio',
         archive_link = 'https://soundcloud.com/zoneestradio',
         hidden = False,
-        bmo_desc="A French station highlighting local Strasbourgeois electronic DJs."
 ),
 Stream(
         name = 'Depa Radio',
@@ -3628,7 +3607,6 @@ Stream(
         hidden = False,
         song_basis= False,
         genres=['Student'],
-        bmo_desc="An exemplary American college radio station playing well-curated pop, alt, and rock spanning generations and transcending borders."
 ),
 Stream(
         name = 'Operator Radio',
@@ -3663,7 +3641,6 @@ Stream(
         insta_link = 'https://www.instagram.com/fbiradio',
         hidden = False,
         song_basis= False,
-        bmo_desc="An Australian station specializing in top-notch alternative. But don't be surprised to hear experimental electronic in the mix as well."
 ),
 Stream(
         name = 'Mouthfull Radio',
@@ -3682,7 +3659,6 @@ Stream(
         hidden = False,
         song_basis = True,
         archive_link = "https://mouthfull.live/archive",
-        bmo_desc = "New Zealand's capital city radio provides a good bet for music that's easy on the ears. A blend of well-loved cuts from a range of genres."
 ),
 Stream(
         name = 'UHDW',
@@ -3718,7 +3694,6 @@ Stream(
         bandcamp_link = 'https://duuueditions.bandcamp.com',
         hidden = False,
         song_basis = True,
-        bmo_desc = "Vocal experimentations often in the French language. Come to Duuu with an open mind and leave having heard something unique to this one of a kind station."
 ),
 Stream(
         name = 'Ola Radio',
@@ -3755,7 +3730,6 @@ Stream(
         insta_link = 'https://instagram.com/jettyradio',
         hidden = False,
         song_basis = False,
-        bmo_desc="A bright light in radio playing tapped-in electronic and pop music. Expect to hear the best thing you can only find on Soundcloud."
 ),
 Stream(
         name = 'Virtual Public Network',
@@ -3775,7 +3749,6 @@ Stream(
         archive_link = 'https://soundcloud.com/virtualpublicnetwork',
         hidden = False,
         song_basis = False,
-        bmo_desc="Expect a mix of deep house, smooth downtempo, and club rollers from this LA-based outfit."
 ),
 Stream(
         name = 'City Wall',
@@ -3812,7 +3785,6 @@ Stream(
         archive_link = 'https://soundcloud.com/diaradio',
         hidden = False,
         song_basis = False,
-        bmo_desc="A French outfit typically playing techno and techno-adjacent music who does not fear experimentation."
 ),
 Stream(
         name = 'LACE Radio',
@@ -3851,7 +3823,6 @@ Stream(
         archive_link = None,
         hidden = False,
         song_basis = True,
-        bmo_desc="A young Kenyan station playing music you will want to pocket for your next time hosting guests. Sunny global folk, reggae, jazz, and soul."
 ),
 Stream(
         name = 'Gegen Den Strom FM',
@@ -3871,7 +3842,6 @@ Stream(
         archive_link = None,
         hidden = False,
         song_basis = False,
-        bmo_desc="Ear-pleasing -- but never boring -- selections in alt, jazz, and soul from Zürich's premier online radio station."
 ),
 Stream(
         name = 'Rytmabad Radio',
@@ -3891,7 +3861,6 @@ Stream(
         archive_link = None,
         hidden = False,
         song_basis = False,
-        bmo_desc="Non-stop dance bangers from Uzbekistan’s capital city."
 ),
 Stream(
         name = 'Blue Moon Radio',
@@ -3911,7 +3880,6 @@ Stream(
         archive_link = None,
         hidden = False,
         song_basis = False,
-        bmo_desc='A hidden gem upstart station out of Detroit highlighting the city’s "legacy of experimental and genre-bending Black music and spirit."'
 ),
 Stream(
         name = 'KURS Radio',
@@ -3969,7 +3937,6 @@ Stream(
         archive_link = None,
         hidden = False,
         song_basis = True,
-        bmo_desc="A fun mix of mega hits from the West with Serbian gems sprinkled in."
 )
 ,
 Stream(
@@ -3990,7 +3957,6 @@ Stream(
         archive_link = "https://soundcloud.com/jerome_fm",
         hidden = False,
         song_basis = False,
-        bmo_desc="A freaked-out station from a small town in Pennsylvania. Experimental and very fun."
 ),
 Stream(
         name = 'Great Circles',
@@ -4011,7 +3977,6 @@ Stream(
         bandcamp_link = 'https://greatcircles.bandcamp.com/music',
         hidden = False,
         song_basis = False,
-        bmo_desc="An eclectic Philadelphia institution."
 ),
 Stream(
     name = 'Newtown Radio',
@@ -4030,7 +3995,6 @@ Stream(
     archive_link = "https://www.mixcloud.com/newtownradiobk/",
     hidden = True,
     song_basis = False,
-    bmo_desc=""    
 ),
 Stream(
     name = 'KWPX Cowpoke Radio',
@@ -4049,7 +4013,6 @@ Stream(
     archive_link = None,
     hidden = False,
     song_basis = True,
-    bmo_desc='A "World Famous" western radio station broadcasting locally in the San Joaquin Valley in California and globally across "the interwebs."'    
 ),
 Stream(
     name = 'Redux Radio',
@@ -4069,7 +4032,6 @@ Stream(
     bandcamp_link = 'https://reduxradio.bandcamp.com/',
     hidden = False,
     song_basis = False,
-    bmo_desc='Chicago-based radio and organizer channeling the sound and the feeling of the Midwest.'    
 ),
 Stream(
     name = 'Radio Cazimi',
@@ -4089,7 +4051,6 @@ Stream(
     bandcamp_link = None,
     hidden = False,
     song_basis = False,
-    bmo_desc='New Australian station selecting smooth tracks from dub to new wave to funk.'    
 ),
 Stream(
     name = 'The Nightly',
@@ -4109,7 +4070,6 @@ Stream(
     bandcamp_link = None,
     hidden = False,
     song_basis = True,
-    bmo_desc='Melancholic old music for "the weary traveler in their Tokyo hotel room, the dead-shift Pittsburgh bartender, the bored Uber driver winding along the rainy canals of Amsterdam [...] and lonely-hearts the world over."'    
 )
 
 
@@ -4341,6 +4301,15 @@ def main_loop():
                     val['lastOnline'] = now_iso
                 else:
                     val['lastOnline'] = val.get('lastOnline') or prior_values.get(name, {}).get('lastOnline') or now_iso
+
+            # station blurbs live only in plays.db (edited at /dna/admin);
+            # a failed read keeps the last good set, then whatever info.json had
+            descs = load_descriptions()
+            for name, val in updated.items():
+                if descs is not None:
+                    val['bmoDesc'] = descs.get(name)
+                else:
+                    val['bmoDesc'] = val.get('bmoDesc') or prior_values.get(name, {}).get('bmoDesc')
 
             # date each station went visible (for the Recently added row)
             added_by_name = {s.name: s.added for s in streams}

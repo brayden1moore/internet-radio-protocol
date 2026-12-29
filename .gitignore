@@ -13,3 +13,4 @@ share
 spotify.json
 apple.json
 *.p8
+plays.db
