@@ -3168,7 +3168,7 @@ input[type=text],input[type=password]{font:inherit;border:1px solid #ddd;padding
   <div id="bar"><button id="save" class="primary">Save</button><button id="new">New shelf</button><span id="status"></span></div>
   <div id="list"></div>
   <h1 style="margin-top:36px">Descriptions</h1>
-  <div id="dbar"><input id="dfilter" type="text" placeholder="Filter stations"><label><input type="checkbox" id="dmissing"> Only stations without one</label><button id="dsave" class="primary">Save descriptions</button><span id="dstatus"></span></div>
+  <div id="dbar"><input id="dfilter" type="text" placeholder="Filter stations"><label><input type="checkbox" id="dmissing"> Only stations without one <span id="dmissingcount"></span></label><button id="dsave" class="primary">Save descriptions</button><span id="dstatus"></span></div>
   <div id="dlist"></div>
 </div>
 <datalist id="stations"></datalist>
@@ -3207,7 +3207,14 @@ async function loadDescs(){
   descs = await (await fetch('/dna/descriptions?x=' + Math.random())).json();
   dchanges = {}; renderDescs();
 }
+// how many visible stations have no blurb (counting unsaved edits)
+function updateMissingCount(){
+  const n = Object.keys(stations).filter(k => !stations[k].hidden)
+    .filter(k => !((k in dchanges ? dchanges[k] : descs[k]) || '').trim()).length;
+  $('#dmissingcount').textContent = `(${n})`;
+}
 function renderDescs(){
+  updateMissingCount();
   const q = $('#dfilter').value.trim().toLowerCase(), missing = $('#dmissing').checked;
   const names = Object.keys(stations).sort((a,b) => a.localeCompare(b))
     .filter(n => !stations[n].hidden)
@@ -3226,6 +3233,7 @@ function renderDescs(){
     ta.oninput = () => {
       if (ta.value.trim() === (descs[n] || '')) delete dchanges[n]; else dchanges[n] = ta.value;
       row.classList.toggle('changed', n in dchanges);
+      updateMissingCount();
       $('#dstatus').textContent = Object.keys(dchanges).length ? Object.keys(dchanges).length + ' unsaved' : '';
     };
     list.appendChild(row);
