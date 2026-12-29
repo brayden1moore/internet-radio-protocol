@@ -3168,7 +3168,6 @@ input[type=text],input[type=password]{font:inherit;border:1px solid #ddd;padding
   <div id="bar"><button id="save" class="primary">Save</button><button id="new">New shelf</button><span id="status"></span></div>
   <div id="list"></div>
   <h1 style="margin-top:36px">Descriptions</h1>
-  <p class="note">The blurb for each station, used on the site, the app and Otis. Changes show up within a minute or two of saving. <a href="/dna/descriptions.csv">Download all as CSV</a></p>
   <div id="dbar"><input id="dfilter" type="text" placeholder="Filter stations"><label><input type="checkbox" id="dmissing"> Only stations without one</label><button id="dsave" class="primary">Save descriptions</button><span id="dstatus"></span></div>
   <div id="dlist"></div>
 </div>
@@ -3283,7 +3282,7 @@ function render(){
     if (sh.auto) {
       // filled by the site from each station's `added` date
       el.querySelector('.del').remove(); el.querySelector('.add').remove();
-      chips.innerHTML = '<span class="autonote">Automatic: the 5 newest stations by their added date in irp.py.</span>';
+      chips.innerHTML = '';
       list.appendChild(el);
       wireShelfDrag(el, i);
       return;
