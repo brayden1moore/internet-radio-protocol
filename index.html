@@ -321,7 +321,7 @@
         <div id="shelves"></div>
 
         <div id="heard" hidden>
-            <div class="category-header heard-header">Songs heard on One Radio<span id="daily-links" hidden></span></div>
+            <div class="category-header heard-header">Songs heard here<span id="daily-links" hidden></span></div>
             <div id="heard-row"></div>
         </div>
 
@@ -5523,7 +5523,7 @@
     function renderStationSongs(station) {
         modalSongs.style.display = 'none';
         modalSongsList.innerHTML = ''; modalSongsList.scrollLeft = 0;
-        modalSongs.querySelector('.modal-header').textContent = `Songs heard on One Radio`;
+        modalSongs.querySelector('.modal-header').textContent = `Songs heard here`;
 
         const seen = new Set();  
         let total = Infinity;     
