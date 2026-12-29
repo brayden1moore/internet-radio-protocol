@@ -281,6 +281,7 @@
         </div>
 
         <div id="player">
+            <div id="player-favorite" role="button" title="Favorite"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2.8 14.7,9 21.3,9.3 16.2,13.6 17.9,20.2 12,16.5 6.1,20.2 7.8,13.6 2.7,9.3 9.3,9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
             <div id="player-controls">
             <div id="player-prev" class="player-step" title="Previous station" role="button"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="20,3 20,21 6,12"/><rect x="3" y="3" width="3" height="18"/></svg></div>
             <div id="player-icons">
@@ -1775,8 +1776,9 @@
         #player #play-icon { transform: translateX(2px) rotate(90deg); }   /* a triangle looks left of centre; nudge it right */
         #player #share-icon { font-size: 24px; }
 
+        #player-favorite { display: none; }      /* phones only, in the controls row */
         /* phones: the station on top, its logo lined up with the page's left edge;
-           below it back / play / forward on the left and share on the right */
+           below it favorite on the left, back / play / forward in the middle, share on the right */
         @media (max-aspect-ratio: 8/10) {
             html #player {
                 flex-wrap: wrap; align-content: flex-start; justify-content: space-between;
@@ -1787,13 +1789,19 @@
                 order: 1; flex: 0 0 100%; max-width: 100%; height: 60px; box-sizing: border-box;
                 padding: 0 17.5px;                /* + the player's 1px border = the page's 18.5px edge */
             }
-            #player #player-controls {
-                order: 2; gap: 44px; height: 54px; padding: 0 0 4px 17.5px; box-sizing: border-box;
+            /* favorite and share take the same width, so the controls sit in the true middle */
+            #player #player-favorite, #player #share-icon {
+                flex: 0 0 72px; height: 54px; padding-bottom: 4px; box-sizing: border-box;
+                display: flex; align-items: center; cursor: pointer;
             }
+            #player #player-favorite { order: 2; padding-left: 17.5px; justify-content: flex-start; }
+            #player-favorite svg { width: 24px; height: 24px; display: block; }
+            #player-favorite.on polygon { fill: currentColor; }
+            #player #player-controls { order: 3; gap: 28px; height: 54px; padding-bottom: 4px; box-sizing: border-box; }
             #player-controls #player-icons, #player-controls .player-step { margin: 0; }
             #player #share-icon {
-                order: 3; position: static; height: 54px; width: auto; margin: 0;
-                padding: 0 17.5px 4px 0; box-sizing: border-box;
+                order: 4; position: static; width: auto; margin: 0;
+                padding-right: 17.5px; justify-content: flex-end;
             }
         }
 
@@ -3497,6 +3505,20 @@
             updateModalFavorite();
         }
 
+        // the player's star (phones): favorites the station that's playing
+        const playerFavorite = document.getElementById('player-favorite');
+        function updatePlayerFavorite() {
+            const id = player.dataset.id;
+            let favs = [];
+            try { favs = JSON.parse(localStorage.getItem('favorites')) || []; } catch (e) {}
+            const on = !!id && favs.includes(id);
+            playerFavorite.classList.toggle('on', on);
+            playerFavorite.title = on ? 'Remove from favorites' : 'Favorite';
+        }
+        playerFavorite.addEventListener('click', () => {
+            if (player.dataset.id) toggleFavorite(player.dataset.id);
+        });
+
         const modalFavorite = document.getElementById('modal-favorite');
         function updateModalFavorite() {
             const id = modalContainer.dataset.station || modalName.textContent;
@@ -3632,6 +3654,7 @@
 
                 playerImg.src = logo;
                 player.dataset.id = id;
+                updatePlayerFavorite();
                 playerName.textContent = id;
 
                 const a = document.getElementById(`${id}-audio`);
@@ -4604,6 +4627,7 @@
             distributeFavorites(favorites);
             if (typeof renderShelves === 'function') renderShelves();   // shelf copies pick up the star
             if (typeof updateModalFavorite === 'function') updateModalFavorite();
+            if (typeof updatePlayerFavorite === 'function') updatePlayerFavorite();
         }
 
         document.addEventListener('DOMContentLoaded', () => {
