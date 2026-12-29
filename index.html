@@ -419,20 +419,29 @@
     
     
         <div id="text-container">
-            Please support a station if you like it.<br>            
-            <a class="footer-link" target="_blank" href="/info">API</a> 
-            <a class="footer-link" href="mailto:bmo@one.radio">Email</a>  
-            <!--<a target="_blank" href="https://github.com/brayden1moore/internet-radio-protocol">GitHub</a>  -->
-            <a class='insta-link footer-link' target='_blank' href='https://www.instagram.com/one.radio/'>Instagram</a><br><br>
-            <a class="footer-link" target="_blank" href="https://forms.gle/eWZTmtNRinxrtz587">Request a Station</a><br><br>
+            Please support a station if you like it.<br>
+            <span id="footer-updated"></span>
+            <div id="footer-links">
+                <a class="footer-link" target="_blank" href="/info">API</a>
+                <a class="footer-link" href="mailto:bmo@one.radio">Email</a>
+                <!--<a target="_blank" href="https://github.com/brayden1moore/internet-radio-protocol">GitHub</a>-->
+                <a class='insta-link footer-link' target='_blank' href='https://www.instagram.com/one.radio/'>Instagram</a>
+                <span class="footer-break"></span>
+                <a class="footer-link" target="_blank" href="https://forms.gle/eWZTmtNRinxrtz587">Request a Station</a>
+            </div>
             <span id="hits"></span>&nbsp;visits
         </div>
         <div id="scud-logo-div"><img id="scud-logo" src='/assets/appicon1024.png'></div>
         </body></html><style>
 
+    /* footer links: one centred group, underlined */
+    #footer-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 0 14px; margin: 14px 0 20px; }
+    #footer-links .footer-break { flex-basis: 100%; height: 0; }   /* Request a Station on its own line */
     .footer-link {
-        border-bottom: 1px solid var(--line);
+        border-bottom: none; color: inherit;
+        text-decoration: underline; text-underline-offset: 2px;
     }
+    .footer-link:hover { background: #FFFF00; color: #000; }
 
     #hits {
         background-color: yellow;
@@ -2753,7 +2762,7 @@
         #daily-links a { color: inherit; text-decoration: underline; text-underline-offset: 2px; border-bottom: none; }
         #daily-links a:hover { background: #FFFF00; color: #000; }
         #heard-row {
-            display: flex; flex-wrap: nowrap; gap: 8px;
+            display: flex; flex-wrap: nowrap; gap: 16px;              /* looks equal to Recently played's 10px: text next to a cover reads tighter than two squares */
             overflow-x: auto; overflow-y: hidden; padding: 0; margin-top: -0.5px;   /* starts right under the heading, like Shows */
             scrollbar-width: none; -webkit-overflow-scrolling: touch;
         }
@@ -2761,7 +2770,7 @@
         .heard-item {
             --heard-art: 48px;
             flex: 0 0 auto; display: flex; align-items: center; gap: 8px;
-            width: auto; max-width: 210px; padding: 0 8px 0 0; cursor: pointer;   /* shrinks to a short title */
+            width: auto; max-width: 210px; padding: 0; cursor: pointer;   /* shrinks to a short title */
             background-color: transparent;
             user-select: none; -webkit-user-select: none;
             animation: fadeIn 0.5s ease-out;
@@ -2848,10 +2857,28 @@
             font-size: inherit; line-height: normal; letter-spacing: normal;
         }
         .card-row.as-cards::-webkit-scrollbar { display: none; }
+
+        /* "tiles" shelves: small logo tiles, exactly like Recently played */
+        .card-row.as-tiles {
+            display: flex; flex-wrap: nowrap; gap: 10px; padding-left: 0;
+            overflow-x: auto; overflow-y: hidden;
+            scrollbar-width: none; -webkit-overflow-scrolling: touch;
+            font-size: inherit; line-height: normal; letter-spacing: normal;
+        }
+        .card-row.as-tiles::-webkit-scrollbar { display: none; }
         .lcard {
             flex: 0 0 auto; display: flex; width: calc(2.9 * var(--lc)); height: var(--lc);
             color: inherit; cursor: pointer; overflow: hidden;
         }
+        /* the logo plays the station (play button on hover, as on the station tiles);
+           the rest of the card opens its info */
+        .lcard-logo { position: relative; flex: 0 0 auto; width: var(--lc); height: var(--lc); }
+        .lcard-play {
+            position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+            pointer-events: none;
+        }
+        .lcard-play svg { width: 46%; height: 46%; max-width: 72px; max-height: 72px; }
+        @media (hover: hover) { .lcard-logo:hover .lcard-play { display: flex; } }
         .lcard img {
             flex: 0 0 auto; width: var(--lc); height: var(--lc); object-fit: cover; display: block;
             box-sizing: border-box; border: 1px solid rgb(243, 243, 243);   /* = Recently played; keeps white logos visible */
@@ -2882,10 +2909,10 @@
         .shelf[hidden] { display: none; }
         .shelf-header { justify-content: space-between; }
         .shelf-clear {
-            font-size: inherit; opacity: 0.6; cursor: pointer; padding: 0 8px;   /* = the Daily playlist label */
+            font-size: inherit; cursor: pointer; padding: 0 2px; margin-right: 6px;   /* tight highlight; same spot as before */
             user-select: none; -webkit-user-select: none;
         }
-        .shelf-clear:hover { opacity: 1; }
+        .shelf-clear:hover { background-color: #FFFF00; color: #000; }
         .shelf-row {
             display: flex; flex-wrap: nowrap; gap: 10px;
             overflow-x: auto; overflow-y: hidden; padding: 0; margin-top: -0.5px;   /* starts right under the heading, like Shows */
@@ -2916,11 +2943,10 @@
         .shelf-text { padding: 4px 2px 2px; overflow: hidden; }
         .shelf-name, .shelf-oneliner { white-space: nowrap; overflow: hidden; }
         .shelf-name { font-family: 'Archivo SemiBold'; font-size: 9pt; line-height: 1.2; }
-        .shelf-oneliner { font-family: 'Favorit'; font-size: 8pt; opacity: 0.7; line-height: 1.2; }
+        .shelf-oneliner { font-family: 'Favorit'; font-size: var(--meta-text); line-height: 1.2; }   /* same colour and size as the other secondary text */
         @media (min-aspect-ratio: 8/10) {
             .shelf-tile { --shelf-logo: 100px; }     /* matches main list on desktop */
             .shelf-name { font-size: 10pt; }
-            .shelf-oneliner { font-size: 9pt; }
         }
         .dark .shelf-tile { color: #fff; }
         .dark .shelf-tile .logo-and-overlay { border-color: #1c1c1c !important; }
@@ -4209,6 +4235,9 @@
 
                         // the "N of the world's most…" tagline is hidden for now
                         marqueeText(lastUp, updatedText, { speed: 40 });
+                        const footerUpdated = document.getElementById('footer-updated');
+                        if (footerUpdated) footerUpdated.innerHTML = '';
+                        if (footerUpdated) footerUpdated.append(updatedText, document.createElement('br'));
             
 
                         /*
@@ -6162,7 +6191,7 @@
             section.className = 'shelf';
             section.innerHTML = `
                 <div class="category-header shelf-header">
-                    <span>Recently played</span><span class="shelf-clear">Clear</span>
+                    <span>Recently played</span><span class="shelf-clear" title="Clear recently played" aria-label="Clear recently played" role="button">✕</span>
                 </div>
                 <div class="shelf-row"></div>`;
             section.querySelector('.shelf-clear').addEventListener('click', clearRecentlyPlayed);
@@ -6231,14 +6260,30 @@
     if (document.fonts) document.fonts.ready.then(() => document.querySelectorAll('.lcard').forEach(fitCardDesc));
 
     // draws a shelf: 'text' = one paragraph ("Name, a hidden gem..."),
-    // 'cards' = a sideways row of logo + name + blurb cards
+    // 'cards' = a sideways row of logo + name + blurb cards,
+    // 'tiles' = small logo tiles, the same as Recently played
     function fillCardRow(row, ids, style) {
-        style = style === 'cards' ? 'cards' : 'text';
+        style = ['cards', 'tiles'].includes(style) ? style : 'text';
+        if (style === 'tiles') {
+            const sig = 'tiles' + JSON.stringify(ids);
+            if (row.dataset.sig !== sig) {
+                row.dataset.sig = sig;
+                row.textContent = '';
+                row.classList.remove('as-cards', 'as-text');
+                row.classList.add('as-tiles');
+                ids.forEach(id => row.appendChild(buildShelfTile(id)));
+            }
+            // like Recently played: refresh logo, name and the scrolling now-playing line every time
+            row.querySelectorAll('.shelf-tile').forEach(updateShelfTile);
+            syncShelfPlaying();
+            return;
+        }
         const parts = ids.map(id => [id, decodeHtmlEntities(info[id].bmoDesc || ''), info[id].logo || '']);
         const sig = style + JSON.stringify(parts);
         if (row.dataset.sig !== sig) {          // rebuild only when the style, a station or a blurb changes
             row.dataset.sig = sig;
             row.textContent = '';
+            row.classList.remove('as-tiles');
             row.classList.toggle('as-cards', style === 'cards');
             row.classList.toggle('as-text', style === 'text');
             parts.forEach(([id, desc, logo], i) => {
@@ -6246,9 +6291,10 @@
                     const c = document.createElement('div');
                     c.className = 'lcard';
                     c.dataset.id = id;
-                    c.innerHTML = `<img alt="" decoding="async"><div class="lcard-text"><div class="lcard-name" lang="en"></div><div class="lcard-desc"></div></div>`;
+                    c.innerHTML = `<span class="lcard-logo" title="Play"><img alt="" decoding="async"><span class="lcard-play"><svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="30,20 30,80 75,50" fill="white" stroke="black" stroke-width="2"/></svg></span></span><div class="lcard-text"><div class="lcard-name" lang="en"></div><div class="lcard-desc"></div></div>`;
                     const img = c.querySelector('img');
                     if (logo) img.src = logo; else img.remove();
+                    c.querySelector('.lcard-logo').addEventListener('click', e => { e.stopPropagation(); chooseStation(id); });
                     if (i > 6) img.loading = 'lazy';
                     const nameEl = c.querySelector('.lcard-name');
                     nameEl.textContent = id;

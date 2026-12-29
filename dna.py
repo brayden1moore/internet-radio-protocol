@@ -2914,7 +2914,7 @@ SHELF_SEED = [
 ]
 
 
-SHELF_STYLES = ("text", "cards")
+SHELF_STYLES = ("text", "cards", "tiles")   # paragraph / logo + blurb cards / small logos like Recently played
 
 
 def _shelves_ensure(conn):
@@ -3281,7 +3281,7 @@ function render(){
     el.innerHTML = `
       <div class="shelf-head" draggable="true">
         <input class="title" type="text">
-        <select class="sty" title="How the shelf looks on the site"><option value="text">Text</option><option value="cards">Logos</option></select>
+        <select class="sty" title="How the shelf looks on the site"><option value="text">Text</option><option value="cards">Logos</option><option value="tiles">Small logos</option></select>
         <label><input type="checkbox" class="vis"> On site</label>
         <button class="del">Delete</button>
       </div>
