@@ -389,6 +389,8 @@ class Stream:
                             self.now_playing_description = None
                             pass
 
+            self.show_logo_check()
+
         elif self.name == 'WNYU':
             info = requests.get(self.info_link, timeout=TIMEOUT).json()
             self.additional_info = None
