@@ -2914,6 +2914,9 @@ SHELF_SEED = [
 ]
 
 
+SHELF_STYLES = ("text", "cards")
+
+
 def _shelves_ensure(conn):
     import json
     existed = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='shelves'").fetchone()
@@ -2925,6 +2928,8 @@ def _shelves_ensure(conn):
     cols = {r[1] for r in conn.execute("PRAGMA table_info(shelves)")}
     if "auto" not in cols:
         conn.execute("ALTER TABLE shelves ADD COLUMN auto TEXT")
+    if "style" not in cols:     # how the site draws the shelf: 'text' (a paragraph) or 'cards' (logo + blurb)
+        conn.execute("ALTER TABLE shelves ADD COLUMN style TEXT")
     if not existed:   # seed once, when the table is first made
         for i, (title, stations) in enumerate(SHELF_SEED):
             conn.execute("INSERT INTO shelves (title, position, visible, stations) VALUES (?, ?, 1, ?)",
@@ -2941,14 +2946,15 @@ def _shelves_load(conn, include_hidden=False):
     import json
     _shelves_ensure(conn)
     out = []
-    for r in conn.execute("SELECT id, title, position, visible, stations, auto FROM shelves ORDER BY position, id"):
+    for r in conn.execute("SELECT id, title, position, visible, stations, auto, style FROM shelves ORDER BY position, id"):
         try:
             stations = [x for x in json.loads(r["stations"]) if isinstance(x, str)]
         except Exception:
             stations = []
         if not include_hidden and (not r["visible"] or (not stations and not r["auto"])):
             continue
-        item = {"id": r["id"], "title": r["title"], "visible": bool(r["visible"]), "stations": stations}
+        item = {"id": r["id"], "title": r["title"], "visible": bool(r["visible"]), "stations": stations,
+                "style": r["style"] if r["style"] in SHELF_STYLES else "text"}
         if r["auto"]:
             item["auto"] = r["auto"]
         out.append(item)
@@ -2986,15 +2992,16 @@ def dna_shelves():
                         if any(c[3] == auto for c in clean):
                             continue          # only one Recently added
                         stations = []
-                    clean.append((title, 1 if sh.get("visible", True) else 0, stations, auto))
+                    style = sh.get("style") if sh.get("style") in SHELF_STYLES else "text"
+                    clean.append((title, 1 if sh.get("visible", True) else 0, stations, auto, style))
                 conn = _conn()
                 try:
                     _shelves_ensure(conn)
                     with conn:
                         conn.execute("DELETE FROM shelves")
-                        for i, (title, vis, stations, auto) in enumerate(clean):
-                            conn.execute("INSERT INTO shelves (title, position, visible, stations, auto) VALUES (?, ?, ?, ?, ?)",
-                                         (title, i, vis, json.dumps(stations), auto))
+                        for i, (title, vis, stations, auto, style) in enumerate(clean):
+                            conn.execute("INSERT INTO shelves (title, position, visible, stations, auto, style) VALUES (?, ?, ?, ?, ?, ?)",
+                                         (title, i, vis, json.dumps(stations), auto, style))
                     _shelves_ensure(conn)     # puts Recently added back if a save left it out
                     resp = jsonify(_shelves_load(conn, include_hidden=True))
                 finally:
@@ -3131,7 +3138,7 @@ button{font:inherit;border:1px solid #ddd;background:#f3f3f3;padding:6px 10px;cu
 button:hover{background:#ffff00}
 button.primary{background:#111;color:#fff;border-color:#111}
 button.primary:hover{background:#ffff00;color:#000}
-input[type=text],input[type=password]{font:inherit;border:1px solid #ddd;padding:6px 8px;background:#fff}
+input[type=text],input[type=password],select{font:inherit;border:1px solid #ddd;padding:6px 8px;background:#fff}
 #bar{display:flex;gap:8px;align-items:center;margin-bottom:18px;flex-wrap:wrap;position:sticky;top:0;background:#fff;padding:8px 0;z-index:5}
 #status{color:#666}
 .shelf{border:1px solid #e5e5e5;margin-bottom:14px;background:#fff}
@@ -3274,6 +3281,7 @@ function render(){
     el.innerHTML = `
       <div class="shelf-head" draggable="true">
         <input class="title" type="text">
+        <select class="sty" title="How the shelf looks on the site"><option value="text">Text</option><option value="cards">Logos</option></select>
         <label><input type="checkbox" class="vis"> On site</label>
         <button class="del">Delete</button>
       </div>
@@ -3281,6 +3289,8 @@ function render(){
       <div class="add"><input type="text" list="stations" placeholder="Add a station"><button>Add</button></div>`;
     const t = el.querySelector('.title'); t.value = sh.title;
     t.oninput = () => { sh.title = t.value; markDirty(); };
+    const sty = el.querySelector('.sty'); sty.value = sh.style || 'text';
+    sty.onchange = () => { sh.style = sty.value; markDirty(); };
     const v = el.querySelector('.vis'); v.checked = sh.visible;
     v.onchange = () => { sh.visible = v.checked; markDirty(); render(); };
     el.querySelector('.del').onclick = () => {
@@ -3336,13 +3346,13 @@ function wireShelfDrag(el, i){
   });
 }
 
-$('#new').onclick = () => { shelves.push({title: 'New shelf', visible: false, stations: []}); markDirty(); render();
+$('#new').onclick = () => { shelves.push({title: 'New shelf', visible: false, stations: [], style: 'text'}); markDirty(); render();
   const all = document.querySelectorAll('.shelf .title'); const last = all[all.length - 1]; last.focus(); last.select(); };
 
 $('#save').onclick = async () => {
   setStatus('Saving…');
   const r = await fetch('/dna/shelves', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Admin-Key': KEY},
-    body: JSON.stringify(shelves.map(s => ({title: s.title, visible: s.visible, stations: s.stations, auto: s.auto || null})))});
+    body: JSON.stringify(shelves.map(s => ({title: s.title, visible: s.visible, stations: s.stations, auto: s.auto || null, style: s.style || 'text'})))});
   if (!r.ok) { setStatus('Save failed (' + r.status + ')'); return; }
   shelves = await r.json(); dirty = false; render();
   setStatus('Saved ' + new Date().toLocaleTimeString());
