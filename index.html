@@ -902,7 +902,7 @@
     #view-selector {
         border: 1px solid white;
         height: 35px;
-        margin-bottom: 0;                 /* 1px more room above the All stations table */
+        margin-bottom: -1px;
         margin-left: -0.5px;
         width: fit-content;
         justify-content: center;
@@ -2105,6 +2105,7 @@
            the shelves. The blocks' own white top border would leave a white gap
            under a normal border, so the line is drawn over that border instead. */
         #favorites-container, #streams-container, #mixtapes-container, #offline-container { position: relative; }
+        #streams-container { margin-top: 1px; }   /* keeps the line 1px clear of the genre tags above */
         #favorites-container::before, #streams-container::before,
         #mixtapes-container::before, #offline-container::before {
             content: ''; position: absolute; left: 0; right: 0; top: -1px; height: 1px;
