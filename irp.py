@@ -3708,7 +3708,7 @@ Stream(
 Stream(
         name = 'Ola Radio',
         added = '2026-08-06',
-        logo = "https://internetradioprotocol.org/logos/ola.jpg",
+        logo = "https://internetradioprotocol.org/logos/ola.png",
         location = 'Marseille',
         country = "FR",
         lat = 43.3026,
