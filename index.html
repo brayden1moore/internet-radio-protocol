@@ -6328,7 +6328,8 @@
         if (!section || !row || !info) return;
 
         const ids = Object.keys(info)
-            .filter(id => info[id] && info[id].added && info[id].bmoDesc && !info[id].hidden)
+            .filter(id => info[id] && info[id].added && !info[id].hidden &&
+                          (((pickedShelves.find(sh => sh.auto === 'recent') || {}).style === 'tiles') || info[id].bmoDesc))
             .sort((a, b) => info[b].added.localeCompare(info[a].added))
             .slice(0, ADDED_MAX);
         recentCount = ids.length;
@@ -6374,7 +6375,8 @@
                 return;
             }
             if (sh.auto) return;
-            const ids = (sh.stations || []).filter(id => info[id] && info[id].bmoDesc && !info[id].hidden);
+            // Small logos shows no blurb, so it doesn't need one; the other styles do
+            const ids = (sh.stations || []).filter(id => info[id] && !info[id].hidden && (sh.style === 'tiles' || info[id].bmoDesc));
             const key = String(sh.id);
             let sec = root.querySelector(`.picked-shelf[data-shelf="${key}"]`);
             if (!ids.length) { if (sec) sec.remove(); return; }
