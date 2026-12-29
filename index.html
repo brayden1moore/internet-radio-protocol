@@ -314,6 +314,7 @@
             <!--<img style="position:absolute" src="assets/Download_on_the_App_Store_Badge_US-UK_RGB_blk_092917.svg">-->
         </a>
 
+        <div id="favorites-header" class="category-header" hidden>Favorites</div>
         <div class="streams-container" id="favorites-container"></div>
 
         <div id="shows-now" class="category-header" data-controls="shows-container">Shows on now</div>
@@ -901,7 +902,7 @@
     #view-selector {
         border: 1px solid white;
         height: 35px;
-        margin-bottom: -1px;
+        margin-bottom: 0;                 /* 1px more room above the All stations table */
         margin-left: -0.5px;
         width: fit-content;
         justify-content: center;
@@ -1137,7 +1138,7 @@
     }
 
     .category-header {
-        margin-top: 36px;                /* every heading sits 36px below the content above it */
+        margin-top: 42px;                /* every heading sits 42px below the content above it */
         border: 1px solid white;
         font-family: 'Favorit';
         letter-spacing: -0.05em;
@@ -1195,9 +1196,9 @@
         .a-station-container:hover .favorite-star-favorited { visibility: visible; }
     }
 
-    #offline-container {
-        opacity: 0.5;
-    }
+    /* the fade sits on the blocks, not the container, so the black line on top
+       stays full black (0.5 here x the .offline 0.5 = the same 0.25 as before) */
+    #offline-container > .a-station-container { opacity: 0.25; }
 
     #modal-station-location {
         background-color: #00acff;
@@ -2097,9 +2098,22 @@
 
         #favorites-container {
             display: none;
-            margin-top: 0px;
-            margin-bottom: 36px !important;   /* = the gap above every heading */
+            margin-top: -0.5px;               /* starts right under its heading, like the other rows */
+            margin-bottom: 42px !important;   /* = the gap above every heading */
         }
+        /* Favorites and All stations: the black line along the top, as on Songs and
+           the shelves. The blocks' own white top border would leave a white gap
+           under a normal border, so the line is drawn over that border instead. */
+        #favorites-container, #streams-container, #mixtapes-container, #offline-container { position: relative; }
+        #favorites-container::before, #streams-container::before,
+        #mixtapes-container::before, #offline-container::before {
+            content: ''; position: absolute; left: 0; right: 0; top: -1px; height: 1px;
+            background: #000; z-index: 3; pointer-events: none;
+        }
+        .dark #favorites-container::before, .dark #streams-container::before,
+        .dark #mixtapes-container::before, .dark #offline-container::before { background: #fff; }
+        #favorites-header { margin-top: 4.5px; }   /* first on the page when there are favorites, like Shows on now */
+        #favorites-header[hidden] { display: none; }
         #shows-now { margin-top: 4.5px; }   /* the page already starts 23.5px below the top bar; together 28px */
 
         .big-top-margin {
@@ -2237,7 +2251,7 @@
 
         #show-container-container {
             overflow-x: scroll;
-            margin-bottom: -0.5px;              /* cancels the half-pixel border below, for the 36px heading gap */
+            margin-bottom: -0.5px;              /* cancels the half-pixel border below, for the 42px heading gap */
             margin-left: -0.5px;
             border-left: 1px solid white;
             border-right: 1px solid white;
@@ -2790,8 +2804,8 @@
             --heard-art: 48px;
             flex: 0 0 auto; display: flex; align-items: center; gap: 8px;
             width: auto; max-width: 210px; cursor: pointer;   /* shrinks to a short title */
-            padding: 0 10px 0 0;                    /* cover flush left, room after the text */
-            background-color: rgb(243, 243, 243);
+            padding: 0 9px 0 0;                     /* + the row's 1px gap = Recently played's 10px */
+            background-color: transparent;
             user-select: none; -webkit-user-select: none;
             animation: fadeIn 0.5s ease-out;
         }
@@ -2839,7 +2853,7 @@
         #heard-menu a { display: block; padding: 6px 10px; color: #000; text-decoration: none; cursor: pointer; border-bottom: none; }
         #heard-menu a + a { border-top: 1px solid white; }
         #heard-menu a:hover { background: #FFFF00; color: #000; }
-        .dark .heard-item { background-color: var(--panel); color: #fff; }
+        .dark .heard-item { background-color: transparent; color: #fff; }
         .dark .heard-item:hover, .dark .heard-item.open { background-color: var(--accent); color: #000; }
         .dark #heard-menu { background: rgba(0, 0, 0, 0.4); border-color: var(--line); }
         .dark #heard-menu a { color: #fff; }
@@ -2877,6 +2891,10 @@
             font-size: inherit; line-height: normal; letter-spacing: normal;
         }
         .card-row.as-cards::-webkit-scrollbar { display: none; }
+        /* Songs, Logos and Small logos shelves: a black line along the top of the row */
+        #heard-row, .card-row.as-cards, .card-row.as-tiles { border-top: 1px solid #000; }
+        .dark #heard-row, .dark .card-row.as-cards, .dark .card-row.as-tiles { border-top-color: #fff; }
+        .card-row.as-tiles .shelf-tile .logo-and-overlay { border-top: 0 !important; }   /* phones: the line is the logos' top edge */
 
         /* "tiles" shelves: copies of the regular station blocks from All stations, in one sideways row */
         .card-row.as-tiles {
@@ -2905,6 +2923,7 @@
         .lcard img {
             flex: 0 0 auto; width: var(--lc); height: var(--lc); object-fit: cover; display: block;
             box-sizing: border-box; border: 1px solid rgb(243, 243, 243);   /* = Recently played; keeps white logos visible */
+            border-top: 0;                                /* the row's black line is the top edge */
         }
         .lcard-text { flex: 1; min-width: 0; padding: 0 10px 0 12px; display: flex; flex-direction: column; justify-content: center; gap: 5px; overflow: hidden; }
         .lcard-name {
@@ -4509,6 +4528,7 @@
             } else {
                 favoriteDiv.style.display = "grid";
             }
+            document.getElementById('favorites-header').hidden = favorites.length == 0;
             
             const allFavoriteStations = favoriteDiv.querySelectorAll('.a-station-container');
             allFavoriteStations.forEach((station) => {
@@ -6669,14 +6689,12 @@
         /* One song card. opts.third: the third line (default: station logo +
            "Station, time"); opts.play: offer "Play <station>" in the menu. */
         function makeItem(song, opts = {}) {
-            const logo = (typeof info !== 'undefined' && info && info[song.station]) ? info[song.station].logo : null;
             const item = document.createElement('div');
             item.className = 'heard-item';
             item.title = `${song.title} by ${song.artist}`;
             const third = opts.third !== undefined
                 ? (opts.third ? `<div class="heard-meta"><span>${esc(opts.third)}</span></div>` : '')
                 : `<div class="heard-meta">
-                       ${logo ? `<img class="heard-logo" loading="lazy" src="${esc(logo)}" alt="">` : ''}
                        <span>${esc(song.station)}, ${esc(when(song.ts))}</span>
                    </div>`;
             item.innerHTML = `
