@@ -1040,36 +1040,45 @@ class Stream:
             self.status = "Live" if self.now_playing else "Offline"
 
         elif self.name == 'Radio Nopal':
+            # Google Calendar is the schedule. Ask for events that haven't ended
+            # yet *now* (timeMin filters on end time), enough of them that a show
+            # booked over another isn't cut off the list.
             self.now_playing = None
             calendar_id = self.info_link
             api_key = 'AIzaSyD7jIVZog7IC--y1RBCiLuUmxEDeBH9wDA'
             url = f'https://www.googleapis.com/calendar/v3/calendars/{calendar_id}/events'
-            time_minus_1hr = (datetime.now(timezone.utc) - timedelta(hours=1)).replace(microsecond=0).isoformat()
+            now_utc = datetime.now(timezone.utc)
             params = {
                 'key': api_key,
-                'maxResults': 3,
+                'maxResults': 10,
                 'singleEvents': True,
                 'orderBy': 'startTime',
-                'timeMin': time_minus_1hr
+                'timeMin': now_utc.replace(microsecond=0).isoformat()
             }
+            data = requests.get(url, params=params, timeout=TIMEOUT).json()
 
-            response = requests.get(url, params=params, timeout=TIMEOUT)
-            data = response.json()
-
+            on_now = []
             for event in data.get('items', []):
-                end_time_str = event['end']['dateTime']
-                end_time = datetime.fromisoformat(end_time_str)
-                start_time_str = event['start']['dateTime']
-                start_time = datetime.fromisoformat(start_time_str)
-                now_utc = datetime.now(timezone.utc)
+                try:
+                    start_time = datetime.fromisoformat(event['start']['dateTime'])
+                    end_time = datetime.fromisoformat(event['end']['dateTime'])
+                except (KeyError, ValueError):
+                    continue        # all-day events have no time
+                if start_time <= now_utc < end_time and (event.get('summary') or '').strip():
+                    on_now.append(event)
 
-                if end_time > now_utc > start_time:
-                    self.now_playing = event['summary']
-                    if 'Archivo' in event.get('summary') or '':
-                        self.stream_link = 'https://radio.mensajito.mx/nopalVentana'
-                    else:
-                        self.stream_link = 'https://radio.mensajito.mx/nopalA'
-                
+            # Two shows can be booked over each other. The archive channel's
+            # events lose; then a one-off booking beats a weekly repeat (the
+            # one-off is usually the change); then the most recently edited.
+            on_now.sort(key=lambda e: e.get('updated') or '', reverse=True)   # newest edit first...
+            on_now.sort(key=lambda e: ('Archivo' in e['summary'], 'recurringEventId' in e))   # ...within these (stable)
+            if on_now:
+                self.now_playing = on_now[0]['summary'].strip()
+                if 'Archivo' in self.now_playing:
+                    self.stream_link = 'https://radio.mensajito.mx/nopalVentana'
+                else:
+                    self.stream_link = 'https://radio.mensajito.mx/nopalA'
+
             self.status = "Live" if self.now_playing else "Offline"
 
         elif self.name == 'Noods Radio':
@@ -3482,7 +3491,7 @@ Stream(
 Stream(
         name = 'Radio Sofa',
         added = '2026-07-10',
-        logo = "https://internetradioprotocol.org/logos/sofa.png",
+        logo = "https://internetradioprotocol.org/logos/sofa.jpeg",
         location = 'Paris',
         country = "FR",
         lat = 48.8588897,
