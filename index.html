@@ -54,12 +54,10 @@
     </style>
     
     <script defer src="https://cloud.umami.is/script.js" data-website-id="8362bf37-0d81-4f25-9ee8-027269410e08"></script>
-    <script src="https://cdn.jsdelivr.net/npm/globe.gl"></script>
-    <script src="https://unpkg.com/topojson-client@3"></script>
     <link rel="icon" type="image/png" href="/favicon/favicon-96x96.png" sizes="96x96" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" media="print" onload="this.media='all'">
     <link rel="preload" href="https://one.radio/assets/Archivo-Bold.ttf" as="font" type="font/ttf" crossorigin>
-    <link rel="preload" href="https://one.radio/assets/Archivo-Light.ttf" as="font" type="font/ttf" crossorigin>
+    <link rel="preload" href="https://one.radio/assets/ABCFavoritMono-Light.otf" as="font" type="font/otf" crossorigin>
         <link rel="icon" type="image/png" href="/favicon/favicon-96x96.png" sizes="96x96" />
         <link rel="icon" type="image/svg+xml" href="/favicon/favicon.svg" />
         <link rel="shortcut icon" href="/favicon/favicon.ico" />
@@ -2108,7 +2106,7 @@
         #streams-container { margin-top: 1px; }   /* keeps the line 1px clear of the genre tags above */
         #favorites-container::before, #streams-container::before,
         #mixtapes-container::before, #offline-container::before {
-            content: ''; position: absolute; left: 0; right: 0; top: -1px; height: 1px;
+            content: ''; position: absolute; left: 0; right: 1px; top: -1px; height: 1px;   /* right: the last block's white border */
             background: #000; z-index: 3; pointer-events: none;
         }
         .dark #favorites-container::before, .dark #streams-container::before,
@@ -4108,7 +4106,7 @@
                                 
                         showDiv.innerHTML = `
                             <div class="show-card">
-                                <img class="show-img" src="${showLogo}">
+                                <img class="show-img" loading="lazy" decoding="async" src="${showLogo}">
                                 <div class="show-overlay">
                                 <img class="show-logo" src="${logo}">
                                 <div class="show-text">
@@ -4213,7 +4211,7 @@
                                 <polygon points="30,20 30,80 75,50" fill="white" stroke="black" stroke-width="2"/>
                             </svg>
                         </div>
-                        <img class="a-logo"  src="${logo}"  />
+                        <img class="a-logo" loading="lazy" decoding="async" src="${logo}"  />
                     </div>
                     <div class="a-station">
                         <div class="station-name-and-tag-div">
@@ -4934,9 +4932,11 @@
                 }
                 setTimeout(() => {
                     if ((populatedGlobe === false) && (info) && (viewMode === 'globe')) {
-                        populateGlobe();
-                        console.log('populated');
                         populatedGlobe = true;
+                        loadGlobeLibs().then(populateGlobe).catch(err => {
+                            populatedGlobe = false;
+                            console.error('globe failed to load', err);
+                        });
                     }
                 }, 500)
                 //toggleFullView('grow');     
@@ -4948,6 +4948,22 @@
         globeButton.addEventListener('click', () => {
             toggleView();
         });
+
+        // globe.gl (with three.js, over a megabyte) and topojson load only when
+        // the globe is opened, so they don't hold up the page
+        let globeLibs = null;
+        function loadGlobeLibs() {
+            const add = src => new Promise((res, rej) => {
+                const sc = document.createElement('script');
+                sc.src = src; sc.onload = res; sc.onerror = rej;
+                document.head.appendChild(sc);
+            });
+            if (!globeLibs) globeLibs = Promise.all([
+                add('https://cdn.jsdelivr.net/npm/globe.gl'),
+                add('https://unpkg.com/topojson-client@3'),
+            ]).catch(err => { globeLibs = null; throw err; });
+            return globeLibs;
+        }
 
         // globe
         const globeStationListContainer = document.getElementById('globe-station-list-container');
