@@ -279,10 +279,12 @@
         </div>
 
         <div id="player">
+            <div id="player-prev" class="player-step" title="Previous station" role="button"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="20,3 20,21 6,12"/><rect x="3" y="3" width="3" height="18"/></svg></div>
             <div id="player-icons">
                 <svg id="play-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M24 22h-24l12-20z"></path></svg>
                 <svg id="pause-icon" xmlns="http://www.w3.org/2000/svg" version="1.0" width="1262.000000pt" height="1280.000000pt" viewBox="0 0 1262.000000 1280.000000" preserveAspectRatio="xMidYMid meet"><g transform="translate(0.000000,1280.000000) scale(0.100000,-0.100000)" fill="rgb(0,0,0,255)" stroke="#000000" stroke-width="0"><path d="M669 12214 c-59 -18 -130 -81 -160 -141 l-24 -48 0 -5650 0 -5650 23 -47 c13 -26 43 -65 67 -87 83 -77 -104 -71 2295 -71 2400 0 2212 -6 2295 71 24 23 54 62 67 87 l23 47 0 5650 0 5650 -23 47 c-13 25 -43 64 -67 87 -83 77 105 71 -2299 70 -1824 0 -2158 -3 -2197 -15z"></path><path d="M7542 12211 c-63 -22 -123 -76 -155 -141 l-22 -45 0 -5650 0 -5650 23 -47 c13 -25 43 -64 67 -87 83 -77 -105 -71 2295 -71 2399 0 2212 -6 2295 71 24 22 54 61 67 87 l23 47 0 5650 0 5650 -24 48 c-31 63 -101 123 -164 142 -44 13 -321 15 -2201 15 -2062 -1 -2153 -1 -2204 -19z"></path></g></svg>
             </div>
+            <div id="player-next" class="player-step" title="Next station" role="button"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="4,3 4,21 18,12"/><rect x="18" y="3" width="3" height="18"/></svg></div>
             <div id="player-things">
                 <div id="player-img-div">
                     <img id="player-img" src="">
@@ -1744,6 +1746,12 @@
             margin-right: 13px;
             cursor: pointer;
         }
+        /* back / forward: along the shelf you played from, otherwise through your history (forward past the end = a random station) */
+        .player-step { display: flex; align-items: center; cursor: pointer; margin-right: 13px; color: #000; }
+        .player-step[hidden] { display: none; }
+        .player-step svg { width: 20px; height: 20px; display: block; fill: currentColor; }
+        .player-step:hover { opacity: 0.6; }
+        .dark .player-step { color: #fff; }
 
         #share-icon {
             background-color:var(--player-color);
@@ -2919,16 +2927,6 @@
             user-select: none; -webkit-user-select: none;
         }
         .shelf-clear:hover { background-color: #FFFF00; color: #000; }
-        /* shelf heading: a tiny play button plays the shelf in order, Skip goes to the next */
-        .shelf-play, .shelf-skip {
-            display: inline-flex; align-items: center; cursor: pointer; margin-left: 6px; padding: 0 3px;
-            align-self: stretch; user-select: none; -webkit-user-select: none;
-        }
-        .shelf-play svg { width: 8px; height: 8px; display: block; }
-        .shelf-play:hover, .shelf-skip:hover { background-color: #FFFF00; color: #000; }
-        .shelf-play[hidden], .shelf-skip[hidden] { display: none; }
-        .dark .shelf-play polygon { fill: #fff; }
-        .dark .shelf-play:hover polygon { fill: #000; }
         .shelf-row {
             display: flex; flex-wrap: nowrap; gap: 10px;
             overflow-x: auto; overflow-y: hidden; padding: 0; margin-top: -0.5px;   /* starts right under the heading, like Shows */
@@ -3526,13 +3524,36 @@
         const playerInfoDiv = document.getElementById('player-info-div');
         let currentPositionInPrev = 0;
         let previousStations = [];
+        let forwardStations = [];      // filled by going back; cleared by choosing something new
         let hasChosenOnce = false
+        // next / previous, for the player's buttons and the media keys: along the
+        // shelf the station was played from, otherwise back and forward through
+        // what you've listened to (forward past the end plays a random station)
+        function playerNext() {
+            if (typeof skipShelf === 'function' && skipShelf(1)) return;
+            const cur = player.dataset.id;
+            if (forwardStations.length) {
+                if (cur) previousStations.push(cur);
+                chooseStation(forwardStations.pop(), false, false, true);
+            } else {
+                playRandom();
+            }
+        }
+        function playerPrev() {
+            if (typeof skipShelf === 'function' && skipShelf(-1)) return;
+            const cur = player.dataset.id;
+            if (!previousStations.length) return;
+            if (cur) forwardStations.push(cur);
+            chooseStation(previousStations.pop(), false, false, true);
+        }
+
         function chooseStation(id, random=false, fromLink=false, fromHistory=false) {
             const doChoose = () => {
                 introDiv.textContent = 'Surprise me';
                 if (player.dataset.id && !fromHistory) {
                     previousStations.push(player.dataset.id);
                 }
+                if (!fromHistory) forwardStations = [];
                 document.title = `${id} on One Radio`;
                 if (typeof recordRecentlyPlayed === 'function') recordRecentlyPlayed(id);
 
@@ -3853,7 +3874,8 @@
                 oneLinerElement.textContent = oneLiner;
                 oneLinerElement.dataset.oneLiner = oneLiner; 
                 
-                const width = window.innerWidth - shareIconDiv.offsetWidth - playerImg.offsetWidth - playerIcons.offsetWidth - 80;
+                const width = window.innerWidth - shareIconDiv.offsetWidth - playerImg.offsetWidth - playerIcons.offsetWidth - 80
+                    - [...document.querySelectorAll('.player-step')].reduce((w, el) => w + el.offsetWidth + 13, 0);
                 console.log(width);
                 console.log(playerInfo.scrollWidth);
                 needsMarquee = playerInfo.scrollWidth > width;   
@@ -4389,23 +4411,8 @@
                 togglePlayer();
                 });
 
-                navigator.mediaSession.setActionHandler('nexttrack', () => {
-                    if (typeof skipShelf === 'function' && skipShelf()) return;   // playing a shelf: next on it
-                    if (currentPositionInPrev >= previousStations.length) {
-                        playRandom();
-                    }
-                    else {
-                        chooseStation(previousStations[currentPositionInPrev], fromHistory=true)
-                    }
-                    currentPositionInPrev += 1;
-                });
-
-                navigator.mediaSession.setActionHandler('previoustrack', () => {
-                    if (currentPositionInPrev >= 0) {
-                        chooseStation(previousStations[currentPositionInPrev], fromHistory=true);
-                    }
-                    currentPositionInPrev -= 1;
-                });                
+                navigator.mediaSession.setActionHandler('nexttrack', () => playerNext());
+                navigator.mediaSession.setActionHandler('previoustrack', () => playerPrev());                
             }
         }
 
@@ -6167,7 +6174,7 @@
                 <div class="shelf-oneliner"></div>
             </div>`;
         tile.addEventListener('click', e => {
-            if (e.target.closest('.logo-and-overlay')) chooseStation(id);
+            if (e.target.closest('.logo-and-overlay')) playFromShelf(tile, id);
             else openModal(id);
         });
         return tile;
@@ -6189,58 +6196,39 @@
         tile.classList.toggle('offline', s.status === 'Offline');
     }
 
-    /* ---- playing a shelf in order ----
-       The heading's play button starts the shelf's first station; Skip (and the
-       next-track key) moves down the list, wrapping round. Choosing any other
-       station ends it. */
-    let shelfQueue = null;     // { key, ids, pos }
+    /* ---- a shelf's "track" ----
+       Playing a station from a shelf puts you on that shelf: the player's back
+       and forward buttons (and the media keys) move along it in the order it
+       was shown, wrapping round and passing over offline stations. Choosing a
+       station anywhere else takes you off it. */
+    let shelfQueue = null;     // { ids, pos }
     function shelfQueueActive() {
         return !!shelfQueue && document.getElementById('player').dataset.id === shelfQueue.ids[shelfQueue.pos];
     }
-    function playShelfFrom(key, ids, start) {
-        for (let k = 0; k < ids.length; k++) {
-            const i = (start + k) % ids.length, id = ids[i];
+    function playFromShelf(el, id) {
+        const row = el.closest('.card-row, .shelf-row');
+        const ids = (row && row._ids && row._ids.includes(id)) ? row._ids.slice() : [id];
+        shelfQueue = { ids, pos: ids.indexOf(id) };
+        chooseStation(id);
+    }
+    function skipShelf(dir) {
+        if (!shelfQueueActive() || shelfQueue.ids.length < 2) return false;
+        const ids = shelfQueue.ids;
+        for (let k = 1; k < ids.length; k++) {
+            const i = (((shelfQueue.pos + dir * k) % ids.length) + ids.length) % ids.length, id = ids[i];
             if (shelfPlayable(id) && info[id].status !== 'Offline') {
-                shelfQueue = { key, ids: ids.slice(), pos: i };
+                shelfQueue.pos = i;
                 chooseStation(id);
-                updateShelfControls();
                 return true;
             }
         }
         return false;
     }
-    function skipShelf() {
-        if (!shelfQueueActive()) return false;
-        return playShelfFrom(shelfQueue.key, shelfQueue.ids, shelfQueue.pos + 1);
-    }
-    function updateShelfControls() {
-        const active = shelfQueueActive();
-        document.querySelectorAll('.shelf-label[data-key]').forEach(h => {
-            const skip = h.querySelector('.shelf-skip');
-            if (skip) skip.hidden = !(active && shelfQueue.key === h.dataset.key);
-        });
-    }
-    // fills a shelf heading: its title, plus the play button when the admin turned it on
-    function setShelfHeader(header, title, key, playButton, getIds) {
-        let t = header.querySelector('.shelf-title');
-        if (!t) {
-            header.textContent = '';
-            t = document.createElement('span'); t.className = 'shelf-title';
-            const play = document.createElement('span');
-            play.className = 'shelf-play'; play.title = 'Play this shelf'; play.setAttribute('role', 'button');
-            play.innerHTML = '<svg viewBox="0 0 10 10" aria-hidden="true"><polygon points="1,0 1,10 9,5" fill="#000"/></svg>';
-            play.addEventListener('click', () => playShelfFrom(header.dataset.key, header._getIds() || [], 0));
-            const skip = document.createElement('span');
-            skip.className = 'shelf-skip'; skip.textContent = 'Skip'; skip.title = 'Next station on this shelf';
-            skip.setAttribute('role', 'button'); skip.hidden = true;
-            skip.addEventListener('click', skipShelf);
-            header.append(t, play, skip);
-        }
-        if (t.textContent !== title) t.textContent = title;
-        header.dataset.key = key;
-        header._getIds = getIds;
-        header.querySelector('.shelf-play').hidden = !playButton;
-        if (!playButton) header.querySelector('.shelf-skip').hidden = true;
+    document.getElementById('player-prev').addEventListener('click', () => playerPrev());
+    document.getElementById('player-next').addEventListener('click', () => playerNext());
+    // a shelf heading's title
+    function setShelfHeader(header, title) {
+        if (header.textContent !== title) header.textContent = title;
     }
 
     function syncShelfPlaying() {
@@ -6249,7 +6237,6 @@
         const on = audio && !audio.paused;
         document.querySelectorAll('.shelf-tile, .tentry, .lcard').forEach(t =>
             t.classList.toggle('playing', on && t.dataset.id === current));
-        updateShelfControls();
         document.querySelectorAll('.shelf-block-slot').forEach(mirrorBlock);   // copies follow the real block
     }
 
@@ -6274,6 +6261,7 @@
         section.hidden = ids.length === 0;
 
         const row = section.querySelector('.shelf-row');
+        row._ids = ids;            // the order shown, for back / forward
         const sig = ids.join('|');
         if (row.dataset.sig !== sig) {
             const existing = {};
@@ -6365,7 +6353,7 @@
         copy.dataset.id = id;
         copy.addEventListener('click', e => {
             if (e.target.closest('.favorite-star, a')) return;
-            if (e.target.closest('.logo-and-overlay')) chooseStation(id);
+            if (e.target.closest('.logo-and-overlay')) playFromShelf(slot, id);
             else openModal(id);
         });
         slot.replaceChildren(copy);
@@ -6419,7 +6407,7 @@
                     c.innerHTML = `<span class="lcard-logo" title="Play"><img alt="" decoding="async"><span class="lcard-play"><svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="30,20 30,80 75,50" fill="white" stroke="black" stroke-width="2"/></svg></span></span><div class="lcard-text"><div class="lcard-name" lang="en"></div><div class="lcard-desc"></div></div>`;
                     const img = c.querySelector('img');
                     if (logo) img.src = logo; else img.remove();
-                    c.querySelector('.lcard-logo').addEventListener('click', e => { e.stopPropagation(); chooseStation(id); });
+                    c.querySelector('.lcard-logo').addEventListener('click', e => { e.stopPropagation(); playFromShelf(c, id); });
                     if (i > 6) img.loading = 'lazy';
                     const nameEl = c.querySelector('.lcard-name');
                     nameEl.textContent = id;
@@ -6504,9 +6492,7 @@
         if (added) {
             added.hidden = !recentCount || (shelvesKnown && !recent);
             if (recent) {
-                const addedRow = document.getElementById('added-row');
-                setShelfHeader(added.querySelector('.shelf-label'), recent.title, 'recent',
-                               recent.playButton, () => addedRow._ids);
+                setShelfHeader(added.querySelector('.shelf-label'), recent.title);
             }
         }
         pickedShelves.forEach(sh => {
@@ -6529,8 +6515,7 @@
                 sec.dataset.shelf = key;
                 sec.innerHTML = `<div class="category-header shelf-label"></div><div class="card-row"></div>`;
             }
-            const cardRow = sec.querySelector('.card-row');
-            setShelfHeader(sec.querySelector('.shelf-label'), sh.title, key, sh.playButton, () => cardRow._ids);
+            setShelfHeader(sec.querySelector('.shelf-label'), sh.title);
             // move a section only when it is out of place: moving a node replays its fade-in
             const want = prev ? prev.nextElementSibling : root.firstElementChild;
             if (want !== sec) root.insertBefore(sec, want);

@@ -3310,7 +3310,6 @@ function render(){
         <input class="title" type="text">
         <select class="sty" title="How the shelf looks on the site"><option value="text">Text</option><option value="cards">Logos</option><option value="tiles">Small logos</option></select>
         <label class="shuf-label" title="Each visitor sees the stations in a random order"><input type="checkbox" class="shuf"> Random order</label>
-        <label title="A small play button by the heading plays the shelf in order; Skip goes to the next"><input type="checkbox" class="pbtn"> Play button</label>
         <label><input type="checkbox" class="vis"> On site</label>
         <button class="del">Delete</button>
       </div>
@@ -3322,8 +3321,6 @@ function render(){
     sty.onchange = () => { sh.style = sty.value; markDirty(); };
     const shuf = el.querySelector('.shuf'); shuf.checked = !!sh.shuffle;
     shuf.onchange = () => { sh.shuffle = shuf.checked; markDirty(); };
-    const pbtn = el.querySelector('.pbtn'); pbtn.checked = !!sh.playButton;
-    pbtn.onchange = () => { sh.playButton = pbtn.checked; markDirty(); };
     const v = el.querySelector('.vis'); v.checked = sh.visible;
     v.onchange = () => { sh.visible = v.checked; markDirty(); render(); };
     el.querySelector('.del').onclick = () => {
@@ -3385,7 +3382,7 @@ $('#new').onclick = () => { shelves.push({title: 'New shelf', visible: false, st
 $('#save').onclick = async () => {
   setStatus('Saving…');
   const r = await fetch('/dna/shelves', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Admin-Key': KEY},
-    body: JSON.stringify(shelves.map(s => ({title: s.title, visible: s.visible, stations: s.stations, auto: s.auto || null, style: s.style || 'text', shuffle: !!s.shuffle, playButton: !!s.playButton})))});
+    body: JSON.stringify(shelves.map(s => ({title: s.title, visible: s.visible, stations: s.stations, auto: s.auto || null, style: s.style || 'text', shuffle: !!s.shuffle})))});
   if (!r.ok) { setStatus('Save failed (' + r.status + ')'); return; }
   shelves = await r.json(); dirty = false; render();
   setStatus('Saved ' + new Date().toLocaleTimeString());
