@@ -331,7 +331,7 @@
             <div id="picked-shelves">
                 <div id="added" class="card-shelf" hidden>
                     <div class="category-header shelf-label">Recently added</div>
-                    <p id="added-row" class="card-row"></p>
+                    <div id="added-row" class="card-row"></div>
                 </div>
             </div>
         </div>
@@ -2105,9 +2105,14 @@
             opacity: 1;
         }
 
+        /* one size for small secondary text: artist names in Songs, station names
+           in Shows, the tags on station cards, the shelves' blurbs */
+        :root { --meta-text: 8pt; }
+        @media (min-aspect-ratio: 8/10) { :root { --meta-text: 9pt; } }
+
         .station-tag {
             color: black !important;
-            font-size: 11px;
+            font-size: var(--meta-text);
             /*border: 1px solid rgb(255, 255, 255);*/
             padding: 3px;
             margin-right: 4px;
@@ -2281,7 +2286,7 @@
         }
 
         .show-station {
-            font-size: 10pt;
+            font-size: var(--meta-text);
             opacity: 0.85;
             font-family: 'Favorit';
         }
@@ -2774,12 +2779,12 @@
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         }
         .heard-sub {
-            font-family: 'Favorit'; font-size: 8pt; line-height: 1.3; margin-top: 1px;
+            font-family: 'Favorit'; font-size: var(--meta-text); line-height: 1.3; margin-top: 1px;
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         }
         .heard-meta {
             display: flex; align-items: center; gap: 4px; margin-top: 2px;
-            font-family: 'Favorit'; font-size: 8pt; line-height: 1.3;
+            font-family: 'Favorit'; font-size: var(--meta-text); line-height: 1.3;
             white-space: nowrap; overflow: hidden;
         }
         .heard-meta span { overflow: hidden; text-overflow: ellipsis; opacity: 0.7; }
@@ -2787,7 +2792,6 @@
         @media (min-aspect-ratio: 8/10) {
             .heard-item { --heard-art: 60px; width: 250px; }
             .heard-song { font-size: 11pt; }
-            .heard-meta, .heard-sub { font-size: 9pt; }
             .heard-logo { width: 14px; height: 14px; }
         }
         #heard-menu {
@@ -2813,13 +2817,15 @@
            Text only: a normal section heading, then one paragraph where each
            station is its name (Archivo) followed by its blurb (Favorit), same size.
            Click a station for its info modal. */
+        #shelf-stack { margin-bottom: 30px; }      /* a bit more room before All stations (the last shelf's 20px folds into this) */
+        .card-shelf .shelf-label { border-left: 0; margin-left: 0; }   /* heading text flush with the shelf below */
         #shelf-stack[hidden] { display: none; }
         #picked-shelves { display: contents; }
         .card-shelf { margin-bottom: 20px; }
         .card-shelf[hidden] { display: none; }
         .card-row {
             margin: 8px 0 0;
-            font-size: 10pt; line-height: 1.5; letter-spacing: -0.02em;
+            font-size: var(--meta-text); line-height: 1.5; letter-spacing: -0.02em;
         }
         .tentry { cursor: pointer; }
         .tentry .tname { font-family: 'Archivo Bold'; }
@@ -2829,6 +2835,43 @@
             .tentry:hover .tname { background-color: #FFFF00; color: #000; }
         }
         .dark .tentry.playing .tname, .dark .tentry:hover .tname { color: #000; }
+
+        /* "cards" shelves: one sideways row of logo + name + blurb cards */
+        .card-row.as-cards {
+            --lc: 130px;                                  /* logo size; the text beside it gets 1.9x that */
+            display: flex; gap: 28px; overflow-x: auto; overflow-y: hidden;
+            scrollbar-width: none; -webkit-overflow-scrolling: touch;
+            font-size: inherit; line-height: normal; letter-spacing: normal;
+        }
+        .card-row.as-cards::-webkit-scrollbar { display: none; }
+        .lcard {
+            flex: 0 0 auto; display: flex; width: calc(2.9 * var(--lc)); height: var(--lc);
+            color: inherit; cursor: pointer; overflow: hidden;
+        }
+        .lcard img {
+            flex: 0 0 auto; width: var(--lc); height: var(--lc); object-fit: cover; display: block;
+            box-sizing: border-box; border: 1px solid rgb(243, 243, 243);   /* = Recently played; keeps white logos visible */
+        }
+        .lcard-text { flex: 1; min-width: 0; padding: 0 10px 0 12px; display: flex; flex-direction: column; justify-content: center; gap: 5px; overflow: hidden; }
+        .lcard-name {
+            font-family: 'Archivo Bold'; font-size: 17pt; line-height: 0.98; letter-spacing: -0.06em;
+            hyphens: auto; -webkit-hyphens: auto; overflow-wrap: break-word;
+        }
+        .lcard-desc {
+            font-family: 'Favorit'; font-size: var(--meta-text); line-height: 1.25; letter-spacing: -0.04em;
+            min-height: 0; overflow: hidden; flex: 0 1 auto;
+            display: -webkit-box; -webkit-box-orient: vertical;   /* line count set in fitCardDesc */
+        }
+        @media (hover: hover) {
+            .lcard:hover { background-color: #FFFF00; color: #000; }
+        }
+        .lcard.playing { background-color: #FFFF00; color: #000; }
+        @media (max-aspect-ratio: 8/10) {
+            .card-row.as-cards { --lc: 110px; }
+            .lcard-name { font-size: 14pt; }
+        }
+        .dark .lcard img { border-color: #1c1c1c; }
+        .dark .lcard:hover, .dark .lcard.playing { color: #000; }
 
         /* ---- recently played shelf ---- */
         #shelves { margin-bottom: 20px; }
@@ -6101,7 +6144,7 @@
         const audio = document.getElementById('player-audio');
         const current = document.getElementById('player').dataset.id;
         const on = audio && !audio.paused;
-        document.querySelectorAll('.shelf-tile, .tentry').forEach(t =>
+        document.querySelectorAll('.shelf-tile, .tentry, .lcard').forEach(t =>
             t.classList.toggle('playing', on && t.dataset.id === current));
     }
 
@@ -6170,23 +6213,56 @@
     }
 
     // a shelf as one paragraph: "Name, a hidden gem... Name, ..."
-    function fillCardRow(row, ids) {
-        const parts = ids.map(id => [id, blurbAfterName(id, decodeHtmlEntities(info[id].bmoDesc || ''))]);
-        const sig = JSON.stringify(parts);
-        if (row.dataset.sig !== sig) {          // rebuild only when a station or blurb changes
+    // end a card's blurb on its last whole line ("…"), whatever room the name leaves
+    function fitCardDesc(card) {
+        const box = card.querySelector('.lcard-text'), d = card.querySelector('.lcard-desc');
+        if (!box || !d || !box.clientHeight) return;
+        const name = card.querySelector('.lcard-name');
+        const line = parseFloat(getComputedStyle(d).lineHeight) || 13;
+        const gap = parseFloat(getComputedStyle(box).rowGap) || 0;
+        const room = box.clientHeight - (name ? name.offsetHeight : 0) - gap;   // the text block is centred, so measure what the name leaves
+        d.style.webkitLineClamp = String(Math.max(1, Math.floor(room / line)));
+    }
+    window.addEventListener('resize', () => document.querySelectorAll('.lcard').forEach(fitCardDesc));
+    if (document.fonts) document.fonts.ready.then(() => document.querySelectorAll('.lcard').forEach(fitCardDesc));
+
+    // draws a shelf: 'text' = one paragraph ("Name, a hidden gem..."),
+    // 'cards' = a sideways row of logo + name + blurb cards
+    function fillCardRow(row, ids, style) {
+        style = style === 'cards' ? 'cards' : 'text';
+        const parts = ids.map(id => [id, decodeHtmlEntities(info[id].bmoDesc || ''), info[id].logo || '']);
+        const sig = style + JSON.stringify(parts);
+        if (row.dataset.sig !== sig) {          // rebuild only when the style, a station or a blurb changes
             row.dataset.sig = sig;
             row.textContent = '';
-            parts.forEach(([id, desc], i) => {
+            row.classList.toggle('as-cards', style === 'cards');
+            row.classList.toggle('as-text', style === 'text');
+            parts.forEach(([id, desc, logo], i) => {
+                if (style === 'cards') {
+                    const c = document.createElement('div');
+                    c.className = 'lcard';
+                    c.dataset.id = id;
+                    c.innerHTML = `<img alt="" decoding="async"><div class="lcard-text"><div class="lcard-name" lang="en"></div><div class="lcard-desc"></div></div>`;
+                    const img = c.querySelector('img');
+                    if (logo) img.src = logo; else img.remove();
+                    if (i > 6) img.loading = 'lazy';
+                    const nameEl = c.querySelector('.lcard-name');
+                    nameEl.textContent = id;
+                    c.querySelector('.lcard-desc').textContent = desc;
+                    c.addEventListener('click', () => openModal(id));
+                    row.append(c);
+                    fitCardDesc(c);
+                    return;
+                }
                 const e = document.createElement('span');
                 e.className = 'tentry';
                 e.dataset.id = id;
                 const nm = document.createElement('span');
                 nm.className = 'tname';
                 nm.textContent = id;
-
                 const ds = document.createElement('span');
                 ds.className = 'tdesc';
-                ds.textContent = desc;
+                ds.textContent = blurbAfterName(id, desc);
                 e.append(nm, ', ', ds);
                 e.addEventListener('click', () => openModal(id));
                 if (i) row.append(' ');
@@ -6206,7 +6282,8 @@
             .sort((a, b) => info[b].added.localeCompare(info[a].added))
             .slice(0, ADDED_MAX);
         recentCount = ids.length;
-        fillCardRow(row, ids);
+        const recentShelf = pickedShelves.find(sh => sh.auto === 'recent');
+        fillCardRow(row, ids, recentShelf && recentShelf.style);
         renderPickedShelves();     // decides whether Recently added shows, and where
     }
     let recentCount = 0;
@@ -6255,7 +6332,7 @@
                 sec = document.createElement('div');
                 sec.className = 'picked-shelf card-shelf';
                 sec.dataset.shelf = key;
-                sec.innerHTML = `<div class="category-header shelf-label"></div><p class="card-row"></p>`;
+                sec.innerHTML = `<div class="category-header shelf-label"></div><div class="card-row"></div>`;
             }
             const header = sec.querySelector('.shelf-label');
             if (header.textContent !== sh.title) header.textContent = sh.title;
@@ -6263,7 +6340,7 @@
             const want = prev ? prev.nextElementSibling : root.firstElementChild;
             if (want !== sec) root.insertBefore(sec, want);
             prev = sec;
-            fillCardRow(sec.querySelector('.card-row'), ids);
+            fillCardRow(sec.querySelector('.card-row'), ids, sh.style);
             keep.add(key);
         });
         root.querySelectorAll('.picked-shelf').forEach(sec => { if (!keep.has(sec.dataset.shelf)) sec.remove(); });
@@ -6279,7 +6356,7 @@
                 pickedShelves = list;
                 shelvesKnown = true;
                 try { localStorage.setItem('pickedShelves', JSON.stringify(list)); } catch (e) {}
-                renderPickedShelves();
+                renderRecentlyAdded();     // redraws Recently added (its style may have changed), then the rest
             })
             .catch(() => {});
     }
