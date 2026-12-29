@@ -2952,6 +2952,8 @@ def _shelves_ensure(conn):
         conn.execute("ALTER TABLE shelves ADD COLUMN style TEXT")
     if "shuffle" not in cols:   # 1 = the site shows the stations in a random order
         conn.execute("ALTER TABLE shelves ADD COLUMN shuffle INTEGER NOT NULL DEFAULT 0")
+    if "play_button" not in cols:   # 1 = a small play button by the heading plays the shelf in order
+        conn.execute("ALTER TABLE shelves ADD COLUMN play_button INTEGER NOT NULL DEFAULT 0")
     if not existed:   # seed once, when the table is first made
         for i, (title, stations) in enumerate(SHELF_SEED):
             conn.execute("INSERT INTO shelves (title, position, visible, stations) VALUES (?, ?, 1, ?)",
@@ -2968,7 +2970,7 @@ def _shelves_load(conn, include_hidden=False):
     import json
     _shelves_ensure(conn)
     out = []
-    for r in conn.execute("SELECT id, title, position, visible, stations, auto, style, shuffle FROM shelves ORDER BY position, id"):
+    for r in conn.execute("SELECT id, title, position, visible, stations, auto, style, shuffle, play_button FROM shelves ORDER BY position, id"):
         try:
             stations = [x for x in json.loads(r["stations"]) if isinstance(x, str)]
         except Exception:
@@ -2977,7 +2979,7 @@ def _shelves_load(conn, include_hidden=False):
             continue
         item = {"id": r["id"], "title": r["title"], "visible": bool(r["visible"]), "stations": stations,
                 "style": r["style"] if r["style"] in SHELF_STYLES else "text",
-                "shuffle": bool(r["shuffle"])}
+                "shuffle": bool(r["shuffle"]), "playButton": bool(r["play_button"])}
         if r["auto"]:
             item["auto"] = r["auto"]
         out.append(item)
@@ -3017,15 +3019,16 @@ def dna_shelves():
                         stations = []
                     style = sh.get("style") if sh.get("style") in SHELF_STYLES else "text"
                     shuffle = 0 if auto else (1 if sh.get("shuffle") else 0)
-                    clean.append((title, 1 if sh.get("visible", True) else 0, stations, auto, style, shuffle))
+                    play_button = 1 if sh.get("playButton") else 0
+                    clean.append((title, 1 if sh.get("visible", True) else 0, stations, auto, style, shuffle, play_button))
                 conn = _conn()
                 try:
                     _shelves_ensure(conn)
                     with conn:
                         conn.execute("DELETE FROM shelves")
-                        for i, (title, vis, stations, auto, style, shuffle) in enumerate(clean):
-                            conn.execute("INSERT INTO shelves (title, position, visible, stations, auto, style, shuffle) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                                         (title, i, vis, json.dumps(stations), auto, style, shuffle))
+                        for i, (title, vis, stations, auto, style, shuffle, play_button) in enumerate(clean):
+                            conn.execute("INSERT INTO shelves (title, position, visible, stations, auto, style, shuffle, play_button) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                                         (title, i, vis, json.dumps(stations), auto, style, shuffle, play_button))
                     _shelves_ensure(conn)     # puts Recently added back if a save left it out
                     resp = jsonify(_shelves_load(conn, include_hidden=True))
                 finally:
@@ -3307,6 +3310,7 @@ function render(){
         <input class="title" type="text">
         <select class="sty" title="How the shelf looks on the site"><option value="text">Text</option><option value="cards">Logos</option><option value="tiles">Small logos</option></select>
         <label class="shuf-label" title="Each visitor sees the stations in a random order"><input type="checkbox" class="shuf"> Random order</label>
+        <label title="A small play button by the heading plays the shelf in order; Skip goes to the next"><input type="checkbox" class="pbtn"> Play button</label>
         <label><input type="checkbox" class="vis"> On site</label>
         <button class="del">Delete</button>
       </div>
@@ -3318,6 +3322,8 @@ function render(){
     sty.onchange = () => { sh.style = sty.value; markDirty(); };
     const shuf = el.querySelector('.shuf'); shuf.checked = !!sh.shuffle;
     shuf.onchange = () => { sh.shuffle = shuf.checked; markDirty(); };
+    const pbtn = el.querySelector('.pbtn'); pbtn.checked = !!sh.playButton;
+    pbtn.onchange = () => { sh.playButton = pbtn.checked; markDirty(); };
     const v = el.querySelector('.vis'); v.checked = sh.visible;
     v.onchange = () => { sh.visible = v.checked; markDirty(); render(); };
     el.querySelector('.del').onclick = () => {
@@ -3379,7 +3385,7 @@ $('#new').onclick = () => { shelves.push({title: 'New shelf', visible: false, st
 $('#save').onclick = async () => {
   setStatus('Saving…');
   const r = await fetch('/dna/shelves', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Admin-Key': KEY},
-    body: JSON.stringify(shelves.map(s => ({title: s.title, visible: s.visible, stations: s.stations, auto: s.auto || null, style: s.style || 'text', shuffle: !!s.shuffle})))});
+    body: JSON.stringify(shelves.map(s => ({title: s.title, visible: s.visible, stations: s.stations, auto: s.auto || null, style: s.style || 'text', shuffle: !!s.shuffle, playButton: !!s.playButton})))});
   if (!r.ok) { setStatus('Save failed (' + r.status + ')'); return; }
   shelves = await r.json(); dirty = false; render();
   setStatus('Saved ' + new Date().toLocaleTimeString());

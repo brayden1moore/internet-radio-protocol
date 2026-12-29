@@ -2919,6 +2919,16 @@
             user-select: none; -webkit-user-select: none;
         }
         .shelf-clear:hover { background-color: #FFFF00; color: #000; }
+        /* shelf heading: a tiny play button plays the shelf in order, Skip goes to the next */
+        .shelf-play, .shelf-skip {
+            display: inline-flex; align-items: center; cursor: pointer; margin-left: 6px; padding: 0 3px;
+            align-self: stretch; user-select: none; -webkit-user-select: none;
+        }
+        .shelf-play svg { width: 8px; height: 8px; display: block; }
+        .shelf-play:hover, .shelf-skip:hover { background-color: #FFFF00; color: #000; }
+        .shelf-play[hidden], .shelf-skip[hidden] { display: none; }
+        .dark .shelf-play polygon { fill: #fff; }
+        .dark .shelf-play:hover polygon { fill: #000; }
         .shelf-row {
             display: flex; flex-wrap: nowrap; gap: 10px;
             overflow-x: auto; overflow-y: hidden; padding: 0; margin-top: -0.5px;   /* starts right under the heading, like Shows */
@@ -4380,6 +4390,7 @@
                 });
 
                 navigator.mediaSession.setActionHandler('nexttrack', () => {
+                    if (typeof skipShelf === 'function' && skipShelf()) return;   // playing a shelf: next on it
                     if (currentPositionInPrev >= previousStations.length) {
                         playRandom();
                     }
@@ -6178,12 +6189,67 @@
         tile.classList.toggle('offline', s.status === 'Offline');
     }
 
+    /* ---- playing a shelf in order ----
+       The heading's play button starts the shelf's first station; Skip (and the
+       next-track key) moves down the list, wrapping round. Choosing any other
+       station ends it. */
+    let shelfQueue = null;     // { key, ids, pos }
+    function shelfQueueActive() {
+        return !!shelfQueue && document.getElementById('player').dataset.id === shelfQueue.ids[shelfQueue.pos];
+    }
+    function playShelfFrom(key, ids, start) {
+        for (let k = 0; k < ids.length; k++) {
+            const i = (start + k) % ids.length, id = ids[i];
+            if (shelfPlayable(id) && info[id].status !== 'Offline') {
+                shelfQueue = { key, ids: ids.slice(), pos: i };
+                chooseStation(id);
+                updateShelfControls();
+                return true;
+            }
+        }
+        return false;
+    }
+    function skipShelf() {
+        if (!shelfQueueActive()) return false;
+        return playShelfFrom(shelfQueue.key, shelfQueue.ids, shelfQueue.pos + 1);
+    }
+    function updateShelfControls() {
+        const active = shelfQueueActive();
+        document.querySelectorAll('.shelf-label[data-key]').forEach(h => {
+            const skip = h.querySelector('.shelf-skip');
+            if (skip) skip.hidden = !(active && shelfQueue.key === h.dataset.key);
+        });
+    }
+    // fills a shelf heading: its title, plus the play button when the admin turned it on
+    function setShelfHeader(header, title, key, playButton, getIds) {
+        let t = header.querySelector('.shelf-title');
+        if (!t) {
+            header.textContent = '';
+            t = document.createElement('span'); t.className = 'shelf-title';
+            const play = document.createElement('span');
+            play.className = 'shelf-play'; play.title = 'Play this shelf'; play.setAttribute('role', 'button');
+            play.innerHTML = '<svg viewBox="0 0 10 10" aria-hidden="true"><polygon points="1,0 1,10 9,5" fill="#000"/></svg>';
+            play.addEventListener('click', () => playShelfFrom(header.dataset.key, header._getIds() || [], 0));
+            const skip = document.createElement('span');
+            skip.className = 'shelf-skip'; skip.textContent = 'Skip'; skip.title = 'Next station on this shelf';
+            skip.setAttribute('role', 'button'); skip.hidden = true;
+            skip.addEventListener('click', skipShelf);
+            header.append(t, play, skip);
+        }
+        if (t.textContent !== title) t.textContent = title;
+        header.dataset.key = key;
+        header._getIds = getIds;
+        header.querySelector('.shelf-play').hidden = !playButton;
+        if (!playButton) header.querySelector('.shelf-skip').hidden = true;
+    }
+
     function syncShelfPlaying() {
         const audio = document.getElementById('player-audio');
         const current = document.getElementById('player').dataset.id;
         const on = audio && !audio.paused;
         document.querySelectorAll('.shelf-tile, .tentry, .lcard').forEach(t =>
             t.classList.toggle('playing', on && t.dataset.id === current));
+        updateShelfControls();
         document.querySelectorAll('.shelf-block-slot').forEach(mirrorBlock);   // copies follow the real block
     }
 
@@ -6309,6 +6375,7 @@
     // 'cards' = a sideways row of logo + name + blurb cards,
     // 'tiles' = small logo tiles, the same as Recently played
     function fillCardRow(row, ids, style) {
+        row._ids = ids;            // the order shown, for the heading's play button
         style = ['cards', 'tiles'].includes(style) ? style : 'text';
         if (style === 'tiles') {
             // phones: small tiles exactly like Recently played; wider screens: the station blocks
@@ -6437,8 +6504,9 @@
         if (added) {
             added.hidden = !recentCount || (shelvesKnown && !recent);
             if (recent) {
-                const label = added.querySelector('.shelf-label');
-                if (label.textContent !== recent.title) label.textContent = recent.title;
+                const addedRow = document.getElementById('added-row');
+                setShelfHeader(added.querySelector('.shelf-label'), recent.title, 'recent',
+                               recent.playButton, () => addedRow._ids);
             }
         }
         pickedShelves.forEach(sh => {
@@ -6461,8 +6529,8 @@
                 sec.dataset.shelf = key;
                 sec.innerHTML = `<div class="category-header shelf-label"></div><div class="card-row"></div>`;
             }
-            const header = sec.querySelector('.shelf-label');
-            if (header.textContent !== sh.title) header.textContent = sh.title;
+            const cardRow = sec.querySelector('.card-row');
+            setShelfHeader(sec.querySelector('.shelf-label'), sh.title, key, sh.playButton, () => cardRow._ids);
             // move a section only when it is out of place: moving a node replays its fade-in
             const want = prev ? prev.nextElementSibling : root.firstElementChild;
             if (want !== sec) root.insertBefore(sec, want);
