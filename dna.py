@@ -1156,20 +1156,40 @@ def dna_network():
 def dna_songs(station):
     """A few random distinct songs identified on one station (station pop-up)."""
     n = max(1, min(request.args.get("n", 10, type=int), 20))
+    want_links = bool(request.args.get("links"))
     conn = _conn()
     try:
-        rows = conn.execute(
-            "SELECT artist, title, MAX(COALESCE(SUBSTR(acr_release, 1, 4), mb_year)) AS year,"
-            "       MAX(category) AS category,"
-            # most recent non-empty show for this song (ts sorts as text, so prefix it)
-            "       MAX(CASE WHEN TRIM(COALESCE(show, '')) != '' THEN ts || char(31) || show END) AS last_show"
-            "  FROM plays"
-            " WHERE station = ? AND matched = 1"
-            "   AND TRIM(COALESCE(artist, '')) != '' AND TRIM(COALESCE(title, '')) != ''"
-            " GROUP BY LOWER(TRIM(artist)), LOWER(TRIM(title))"
-            " ORDER BY RANDOM() LIMIT ?",
-            (station, n),
-        ).fetchall()
+        if want_links:
+            # Songs whose artwork/links are already saved come first (still at
+            # random), so the list rarely waits on live iTunes lookups.
+            with _track_links_lock:
+                _ensure_track_links(conn)
+            rows = conn.execute(
+                "SELECT p.artist, p.title, MAX(COALESCE(SUBSTR(p.acr_release, 1, 4), p.mb_year)) AS year,"
+                "       MAX(p.category) AS category,"
+                "       MAX(CASE WHEN TRIM(COALESCE(p.show, '')) != '' THEN p.ts || char(31) || p.show END) AS last_show,"
+                "       MAX(tl.artwork IS NOT NULL AND COALESCE(tl.v, 1) >= ?) AS saved"
+                "  FROM plays p"
+                "  LEFT JOIN track_links tl ON tl.artist = LOWER(p.artist) AND tl.title = LOWER(p.title)"
+                " WHERE p.station = ? AND p.matched = 1"
+                "   AND TRIM(COALESCE(p.artist, '')) != '' AND TRIM(COALESCE(p.title, '')) != ''"
+                " GROUP BY LOWER(TRIM(p.artist)), LOWER(TRIM(p.title))"
+                " ORDER BY saved DESC, RANDOM() LIMIT ?",
+                (LINKS_VERSION, station, n),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT artist, title, MAX(COALESCE(SUBSTR(acr_release, 1, 4), mb_year)) AS year,"
+                "       MAX(category) AS category,"
+                # most recent non-empty show for this song (ts sorts as text, so prefix it)
+                "       MAX(CASE WHEN TRIM(COALESCE(show, '')) != '' THEN ts || char(31) || show END) AS last_show"
+                "  FROM plays"
+                " WHERE station = ? AND matched = 1"
+                "   AND TRIM(COALESCE(artist, '')) != '' AND TRIM(COALESCE(title, '')) != ''"
+                " GROUP BY LOWER(TRIM(artist)), LOWER(TRIM(title))"
+                " ORDER BY RANDOM() LIMIT ?",
+                (station, n),
+            ).fetchall()
         # How many distinct songs we've identified there in all (for "+ N more").
         total = conn.execute(
             "SELECT COUNT(*) FROM (SELECT 1 FROM plays"
@@ -1187,7 +1207,7 @@ def dna_songs(station):
              for r in rows]
     # ?links=1 (the app): same random list, plus artwork / Apple Music /
     # Spotify for each song. Songs Apple doesn't have keep null artwork.
-    if request.args.get("links"):
+    if want_links:
         for song, links in zip(songs, _links_many([(x["artist"], x["title"]) for x in songs])):
             song.update(links)
     resp = jsonify(songs)
@@ -2930,6 +2950,8 @@ def _shelves_ensure(conn):
         conn.execute("ALTER TABLE shelves ADD COLUMN auto TEXT")
     if "style" not in cols:     # how the site draws the shelf: 'text' (a paragraph) or 'cards' (logo + blurb)
         conn.execute("ALTER TABLE shelves ADD COLUMN style TEXT")
+    if "shuffle" not in cols:   # 1 = the site shows the stations in a random order
+        conn.execute("ALTER TABLE shelves ADD COLUMN shuffle INTEGER NOT NULL DEFAULT 0")
     if not existed:   # seed once, when the table is first made
         for i, (title, stations) in enumerate(SHELF_SEED):
             conn.execute("INSERT INTO shelves (title, position, visible, stations) VALUES (?, ?, 1, ?)",
@@ -2946,7 +2968,7 @@ def _shelves_load(conn, include_hidden=False):
     import json
     _shelves_ensure(conn)
     out = []
-    for r in conn.execute("SELECT id, title, position, visible, stations, auto, style FROM shelves ORDER BY position, id"):
+    for r in conn.execute("SELECT id, title, position, visible, stations, auto, style, shuffle FROM shelves ORDER BY position, id"):
         try:
             stations = [x for x in json.loads(r["stations"]) if isinstance(x, str)]
         except Exception:
@@ -2954,7 +2976,8 @@ def _shelves_load(conn, include_hidden=False):
         if not include_hidden and (not r["visible"] or (not stations and not r["auto"])):
             continue
         item = {"id": r["id"], "title": r["title"], "visible": bool(r["visible"]), "stations": stations,
-                "style": r["style"] if r["style"] in SHELF_STYLES else "text"}
+                "style": r["style"] if r["style"] in SHELF_STYLES else "text",
+                "shuffle": bool(r["shuffle"])}
         if r["auto"]:
             item["auto"] = r["auto"]
         out.append(item)
@@ -2993,15 +3016,16 @@ def dna_shelves():
                             continue          # only one Recently added
                         stations = []
                     style = sh.get("style") if sh.get("style") in SHELF_STYLES else "text"
-                    clean.append((title, 1 if sh.get("visible", True) else 0, stations, auto, style))
+                    shuffle = 0 if auto else (1 if sh.get("shuffle") else 0)
+                    clean.append((title, 1 if sh.get("visible", True) else 0, stations, auto, style, shuffle))
                 conn = _conn()
                 try:
                     _shelves_ensure(conn)
                     with conn:
                         conn.execute("DELETE FROM shelves")
-                        for i, (title, vis, stations, auto, style) in enumerate(clean):
-                            conn.execute("INSERT INTO shelves (title, position, visible, stations, auto, style) VALUES (?, ?, ?, ?, ?, ?)",
-                                         (title, i, vis, json.dumps(stations), auto, style))
+                        for i, (title, vis, stations, auto, style, shuffle) in enumerate(clean):
+                            conn.execute("INSERT INTO shelves (title, position, visible, stations, auto, style, shuffle) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                                         (title, i, vis, json.dumps(stations), auto, style, shuffle))
                     _shelves_ensure(conn)     # puts Recently added back if a save left it out
                     resp = jsonify(_shelves_load(conn, include_hidden=True))
                 finally:
@@ -3282,6 +3306,7 @@ function render(){
       <div class="shelf-head" draggable="true">
         <input class="title" type="text">
         <select class="sty" title="How the shelf looks on the site"><option value="text">Text</option><option value="cards">Logos</option><option value="tiles">Small logos</option></select>
+        <label class="shuf-label" title="Each visitor sees the stations in a random order"><input type="checkbox" class="shuf"> Random order</label>
         <label><input type="checkbox" class="vis"> On site</label>
         <button class="del">Delete</button>
       </div>
@@ -3291,6 +3316,8 @@ function render(){
     t.oninput = () => { sh.title = t.value; markDirty(); };
     const sty = el.querySelector('.sty'); sty.value = sh.style || 'text';
     sty.onchange = () => { sh.style = sty.value; markDirty(); };
+    const shuf = el.querySelector('.shuf'); shuf.checked = !!sh.shuffle;
+    shuf.onchange = () => { sh.shuffle = shuf.checked; markDirty(); };
     const v = el.querySelector('.vis'); v.checked = sh.visible;
     v.onchange = () => { sh.visible = v.checked; markDirty(); render(); };
     el.querySelector('.del').onclick = () => {
@@ -3299,7 +3326,7 @@ function render(){
     const chips = el.querySelector('.chips');
     if (sh.auto) {
       // filled by the site from each station's `added` date
-      el.querySelector('.del').remove(); el.querySelector('.add').remove();
+      el.querySelector('.del').remove(); el.querySelector('.add').remove(); el.querySelector('.shuf-label').remove();
       chips.innerHTML = '';
       list.appendChild(el);
       wireShelfDrag(el, i);
@@ -3352,7 +3379,7 @@ $('#new').onclick = () => { shelves.push({title: 'New shelf', visible: false, st
 $('#save').onclick = async () => {
   setStatus('Saving…');
   const r = await fetch('/dna/shelves', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Admin-Key': KEY},
-    body: JSON.stringify(shelves.map(s => ({title: s.title, visible: s.visible, stations: s.stations, auto: s.auto || null, style: s.style || 'text'})))});
+    body: JSON.stringify(shelves.map(s => ({title: s.title, visible: s.visible, stations: s.stations, auto: s.auto || null, style: s.style || 'text', shuffle: !!s.shuffle})))});
   if (!r.ok) { setStatus('Save failed (' + r.status + ')'); return; }
   shelves = await r.json(); dirty = false; render();
   setStatus('Saved ' + new Date().toLocaleTimeString());

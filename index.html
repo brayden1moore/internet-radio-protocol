@@ -134,7 +134,7 @@
                         <div class="about-step">
                             <div class="modal-header">And then we monitor</div>
                             <p><b>Every minute,</b> we check what’s playing (the show, and if available, artwork, song, artist, DJ, genres, description, listener count) and publish it across our One Radio platforms.</p>
-                            <p><b>Every 15 minutes</b> (for freshly added stations) or every few hours (for stations we’ve already gotten a good picture of), we listen in to what’s playing using either the station-provided song info or, if that’s not available, a Shazam-like service called ACRCloud. We then look up the song across a handful of databases (e.g. <a href="https://www.last.fm" target="_blank">Last.fm</a>) to gather information about its <b>genre</b>, <b>release year</b>, and <b>obscurity</b> (e.g. how many plays does this track have?) and record it. You can see this information at <a href="https://www.one.radio/dna" target="_blank">one.radio/dna</a> and summarized for each station by clicking the “ⓘ” button or “DNA” in the app.</p>
+                            <p><b>Every 15 minutes</b> (for freshly added stations) or every few hours (for stations we’ve already gotten a good picture of), we listen in to what’s playing using either the station-provided song info or, if that’s not available, a Shazam-like service called ACRCloud. We then look up the song across a handful of databases (e.g. <a href="https://www.last.fm" target="_blank">Last.fm</a>) to gather information about its <b>genre</b>, <b>release year</b>, and <b>obscurity</b> (e.g. how many plays does this track have?) and record it. You can see this information at <a href="https://www.one.radio/dna" target="_blank">one.radio/dna</a> and summarized for each station by clicking its name or “DNA” in the app.</p>
                             <p>Our goal in tracking this information is equally to help <b>inform your discovery</b> as it is for us to keep our fingers on the pulses of the stations we feature and the ever-evolving <b>character of the top echelon of internet radio</b> as a whole.</p>
                         </div>
 
@@ -295,7 +295,6 @@
                     <div id="player-name-and-tags">
                         <div id="player-name"></div>
                         <div id="player-tags"></div>
-                        <div id="player-info-icon" class="info-icon" id="player-info-icon">ⓘ</div>
                     </div>
                     <div id="player-info"><span class="one-liner" style="font-size: 10pt !important;"></span></div>
                 </div>
@@ -408,7 +407,7 @@
                 <div id="category-container-container">
                 </div>
 
-                <div id="mixtapes-now" class="category-header" data-controls="mixtapes-container">Infinite Mixtapes</div>
+                <div id="mixtapes-now" class="category-header" data-controls="mixtapes-container">Infinite mixtapes</div>
                 <div class="streams-container" id="mixtapes-container"></div>
 
                 <div id="offline-now" class="category-header" data-controls="offline-container">Offline</div>
@@ -992,10 +991,7 @@
     }
     
     
-    #player-info-icon {
-        margin-top:2px;
-        cursor: pointer;
-    }
+    #player-info-div, #player-img-div { cursor: pointer; }
 
     #modal-show-logo {
         position: relative;
@@ -1185,8 +1181,15 @@
         position: absolute;
     }
 
-    .a-station-container:hover .play-overlay {
+    .a-station-container .logo-and-overlay:hover .play-overlay {
         display: flex;
+    }
+    /* the star shows on hover; touch screens keep it visible */
+    @media (hover: hover) {
+        .a-station-container .favorite-star,
+        .a-station-container .favorite-star-favorited { visibility: hidden; }
+        .a-station-container:hover .favorite-star,
+        .a-station-container:hover .favorite-star-favorited { visibility: visible; }
     }
 
     #offline-container {
@@ -1326,7 +1329,7 @@
     #modal-stats-header { order: 0; margin-top: 0; }
     #modal-songs .modal-header { margin-top: 0; }
     #modal-songs-list {
-        display: flex; flex-wrap: nowrap; gap: 1px; max-height: none;
+        display: flex; flex-wrap: nowrap; gap: 1px; max-height: none;    /* = Songs heard here on the page */
         overflow-x: auto; overflow-y: hidden; padding: 8px 0 2px;
         scrollbar-width: none; -webkit-overflow-scrolling: touch;
     }
@@ -1639,8 +1642,8 @@
         height: 30px;
     }
 
-.a-station-container {
-    animation: fadeIn 0.5s ease-out;
+.a-station-container.fresh {
+    animation: fadeIn 0.5s ease-out forwards;
 }
             
         #player-icons {
@@ -2152,7 +2155,6 @@
         .a-station-container {
             /*box-shadow: 0 6px 7px rgba(0, 0, 0, 0.1);*/
             cursor: pointer;
-            animation: fadeIn 0.5s ease-out forwards;
             position:relative; 
             border-radius: 0px;
               user-select: none;
@@ -2762,7 +2764,7 @@
         #daily-links a { color: inherit; text-decoration: underline; text-underline-offset: 2px; border-bottom: none; }
         #daily-links a:hover { background: #FFFF00; color: #000; }
         #heard-row {
-            display: flex; flex-wrap: nowrap; gap: 16px;              /* looks equal to Recently played's 10px: text next to a cover reads tighter than two squares */
+            display: flex; flex-wrap: nowrap; gap: 1px;               /* = the 1px between Shows and station blocks */
             overflow-x: auto; overflow-y: hidden; padding: 0; margin-top: -0.5px;   /* starts right under the heading, like Shows */
             scrollbar-width: none; -webkit-overflow-scrolling: touch;
         }
@@ -2770,8 +2772,9 @@
         .heard-item {
             --heard-art: 48px;
             flex: 0 0 auto; display: flex; align-items: center; gap: 8px;
-            width: auto; max-width: 210px; padding: 0; cursor: pointer;   /* shrinks to a short title */
-            background-color: transparent;
+            width: auto; max-width: 210px; cursor: pointer;   /* shrinks to a short title */
+            padding: 0 10px 0 0;                    /* cover flush left, room after the text */
+            background-color: rgb(243, 243, 243);
             user-select: none; -webkit-user-select: none;
             animation: fadeIn 0.5s ease-out;
         }
@@ -2819,7 +2822,7 @@
         #heard-menu a { display: block; padding: 6px 10px; color: #000; text-decoration: none; cursor: pointer; border-bottom: none; }
         #heard-menu a + a { border-top: 1px solid white; }
         #heard-menu a:hover { background: #FFFF00; color: #000; }
-        .dark .heard-item { background-color: transparent; color: #fff; }
+        .dark .heard-item { background-color: var(--panel); color: #fff; }
         .dark .heard-item:hover, .dark .heard-item.open { background-color: var(--accent); color: #000; }
         .dark #heard-menu { background: rgba(0, 0, 0, 0.4); border-color: var(--line); }
         .dark #heard-menu a { color: #fff; }
@@ -2866,6 +2869,7 @@
             font-size: inherit; line-height: normal; letter-spacing: normal;
         }
         .card-row.as-tiles::-webkit-scrollbar { display: none; }
+        .card-row.as-tiles.as-small { gap: 10px; }          /* phones: Recently played's tiles and spacing */
         .shelf-block-slot { flex: 0 0 auto; }                 /* width set from the real block (see mirrorBlock) */
         .shelf-block-slot > .a-station-container { width: 100%; height: 100%; box-sizing: border-box; }
         .lcard {
@@ -2931,7 +2935,7 @@
             width: var(--shelf-logo); height: var(--shelf-logo); margin: 0;
             border: 1px solid rgb(243, 243, 243) !important;   /* keeps white logos visible on white */
         }
-        .shelf-tile:hover .play-overlay { display: flex; }
+        .shelf-tile .logo-and-overlay:hover .play-overlay { display: flex; }
         .shelf-tile:hover .logo-and-overlay,
         .shelf-tile.playing .logo-and-overlay { background-color: #FFFF00; }
         .shelf-tile.playing .shelf-text { background-color: #FFFF00; }
@@ -3282,11 +3286,10 @@
         let modalOrigin = null;     // the ⓘ element the modal grew out of
         let lastInfoClick = null;
 
-        // Remember which ⓘ was clicked. Capture phase runs before the inline
+        // Remember what was clicked, so the modal grows out of it. Capture phase runs before the inline
         // onClick="openModal(...)" handlers, so openModal can find it.
         document.addEventListener('click', (e) => {
-            const icon = e.target.closest('.info-icon');
-            if (icon) lastInfoClick = { el: icon, t: performance.now() };
+            lastInfoClick = { el: e.target, t: performance.now() };
         }, true);
 
         // Icon center, expressed relative to the modal's box (for transform-origin)
@@ -3457,6 +3460,7 @@
         const earImg = earRotate.querySelector('img');
 
         playerIcons.addEventListener('click', togglePlayer);
+        document.getElementById('player-img-div').addEventListener('click', () => { if (player.dataset.id) togglePlayer(); });
 
         function togglePlayer() {
             document.querySelectorAll('.a-station-container').forEach(station=>{
@@ -3509,7 +3513,7 @@
         
 
         const shareDiv = document.getElementById('share-icon');
-        const playerInfoIcon = document.getElementById('player-info-icon');
+        const playerInfoDiv = document.getElementById('player-info-div');
         let currentPositionInPrev = 0;
         let previousStations = [];
         let hasChosenOnce = false
@@ -3526,7 +3530,7 @@
                 const oneLiner = station.dataset.oneLiner;
                 const logo = station.querySelector('.a-logo').src;
 
-                playerInfoIcon.onclick = () => { openModal(id); };   // replace, don't stack listeners
+                playerInfoDiv.onclick = () => { openModal(id); };   // replace, don't stack listeners
 
                 playerImg.src = logo;
                 player.dataset.id = id;
@@ -3742,7 +3746,7 @@
         }
         function toggleTag(tag) {
             const tagType = tag.dataset.type;
-            const stations = document.querySelectorAll('.a-station-container');
+            const stations = document.querySelectorAll('#streams-container .a-station-container, #mixtapes-container .a-station-container, #offline-container .a-station-container');   // All stations only
             const theseTags = document.querySelectorAll(`.tag`)
             const tagsInRow = document.querySelectorAll(`.${tagType}-tag`);
 
@@ -4032,7 +4036,6 @@
                         showDiv.innerHTML = `
                             <div class="show-card">
                                 <img class="show-img" src="${showLogo}">
-                                <p class="info-icon" id="${stationName}-show-info-icon" onClick="openModal('${stationName}')" style="position: absolute; bottom: 10px; right: 15px; margin: 0; color:white; opacity: 0.5; cursor: pointer; z-index: 11;">ⓘ</p>
                                 <div class="show-overlay">
                                 <img class="show-logo" src="${logo}">
                                 <div class="show-text">
@@ -4043,10 +4046,8 @@
                             </div>`
 
                         showDiv.onclick = function(event) {
-                            if (event.target.closest('.info-icon')) {
-                                return;
-                            }
-                            chooseStation(stationName);
+                            if (event.target.closest('.show-text')) openModal(stationName);
+                            else chooseStation(stationName);
                         };
 
                         showContainer.appendChild(showDiv);
@@ -4111,16 +4112,21 @@
                 }
                 else {
                     const stationDiv = document.createElement('div');
-                    stationDiv.classList.add('a-station-container');
+                    stationDiv.classList.add('a-station-container', 'fresh');
+                    // fade in once when created; updates and moves don't replay it
+                    stationDiv.addEventListener('animationend', function done(e) {
+                        if (e.animationName !== 'fadeIn') return;
+                        stationDiv.classList.remove('fresh');
+                        stationDiv.removeEventListener('animationend', done);
+                    });
                     stationDiv.dataset.location = location;
                     stationDiv.dataset.status = status;
                     stationDiv.dataset.oneLiner = oneLiner; 
                     stationDiv.dataset.genres = genres;
                     stationDiv.onclick = function(event) {
-                        if (event.target.closest('.info-icon') || (event.target.closest('.favorite-star'))) {
-                            return;
-                        }
-                        chooseStation(stationName);
+                        if (event.target.closest('.favorite-star, a')) return;
+                        if (event.target.closest('.logo-and-overlay')) chooseStation(stationName);
+                        else openModal(stationName);
                     };
                     stationDiv.setAttribute('draggable', true);
                     stationDiv.id = stationName;    
@@ -4128,7 +4134,6 @@
                     stationDiv.innerHTML = `
                     <p class="favorite-star-favorited" id="${stationName}-favorite" style="position: absolute; top: 3px; right: 8px; margin: 0; cursor: pointer; z-index: 10;">★</p>
                     <p class="favorite-star" onClick="toggleFavorite('${stationName}')"  id="${stationName}-favorite-outline" style="position: absolute; top: 3px; right: 8px; margin: 0; cursor: pointer; z-index: 11;">☆</p>
-                    <p class="info-icon" onClick="openModal('${stationName}')"  id="${stationName}-info-icon" style="position: absolute; top: 6px; right: 30px; margin: 0; cursor: pointer; z-index: 11;">ⓘ</p>
                     <div class="logo-and-overlay">
                         <div class="play-overlay">
                             <svg viewBox="0 0 100 100" width="60%" height="60%">
@@ -4492,6 +4497,7 @@
                     
                     if (favoriteStar) favoriteStar.style.opacity = '1';
                     if (favoriteOutline) favoriteOutline.style.opacity = '1';
+                    stationDiv.style.display = '';
 
                     favoriteDiv.appendChild(stationDiv);
                 }
@@ -4607,7 +4613,9 @@
         
         // search 
         const searchInput = document.getElementById('search-stations');
-        const items = document.getElementsByClassName('a-station-container');
+        // search and tags only filter All stations (not Favorites or the shelves)
+        const ALL_STATIONS_SEL = ['#streams-container', '#mixtapes-container', '#offline-container']
+            .map(c => c + ' .a-station-container').join(', ');
         // Countries aren't printed on the cards, so add each station's
         // country name (and a few common short forms) to what's searched.
         const regionNames = (typeof Intl !== 'undefined' && Intl.DisplayNames)
@@ -4626,6 +4634,7 @@
 
         searchInput.addEventListener('input', function() {
             const filter = searchInput.value.toLowerCase().trim();
+            const items = document.querySelectorAll(ALL_STATIONS_SEL);
 
             for (let i = 0; i < items.length; i++) {
                 const itemText = (items[i].textContent || items[i].innerText || '') + countryText(items[i].id);
@@ -5093,15 +5102,7 @@
             const stName = document.createElement('div');
             stName.classList.add('stream-name');
             stName.textContent = station;
-            const infoIcon = document.createElement('p');
-            infoIcon.classList.add('info-icon');
-            infoIcon.addEventListener('click', ()=>{
-                openModal(station);
-            })
-            infoIcon.style = "position: absolute; top: 0px; right: 0px; margin: 0; cursor: pointer; z-index: 11;"
-            infoIcon.textContent = "ⓘ";
             nameAndInfo.appendChild(stName);
-            nameAndInfo.appendChild(infoIcon);
             stInfoCon.appendChild(nameAndInfo);
 
             const stOneLiner = document.createElement('span');
@@ -5112,10 +5113,8 @@
             st.appendChild(stImg);
             st.appendChild(stInfoCon);
             st.onclick = function(event) {
-                if (event.target.closest('.info-icon')) {
-                    return;
-                }
-                chooseStation(station);
+                if (event.target.closest('.globe-list-station-logo')) chooseStation(station);
+                else openModal(station);
             };
 
             globeStationList.appendChild(st);
@@ -5451,6 +5450,9 @@
         return dnaPromise;
     }
 
+    // warm the stats once the page has settled, so opening a station doesn't wait on them
+    (window.requestIdleCallback || (f => setTimeout(f, 2000)))(() => loadDNA().catch(() => {}));
+
     const modalDNA = document.getElementById('modal-dna');
     const modalRadar = document.getElementById('modal-radar');
     const modalSimilar = document.getElementById('modal-similar');
@@ -5710,19 +5712,14 @@
             meta.textContent = `${s.pct}% match`;
             text.append(name, meta);
 
-            const infoBtn = document.createElement('p');
-            infoBtn.className = 'info-icon';
-            infoBtn.textContent = 'ⓘ';
-            infoBtn.addEventListener('click', e => {
-                e.stopPropagation();
+            row.append(img, text);
+            row.addEventListener('mouseenter', () => { radar.showOverlay(dna.radar[s.name]); compareMetrics(dna, s.name); });
+            row.addEventListener('mouseleave', () => { radar.hideOverlay(); compareMetrics(dna, null); });
+            row.addEventListener('click', e => {
+                if (e.target === img) return chooseStation(s.name);
                 openModal(s.name);
                 document.getElementById('modal').scrollTop = 0;
             });
-
-            row.append(img, text, infoBtn);
-            row.addEventListener('mouseenter', () => { radar.showOverlay(dna.radar[s.name]); compareMetrics(dna, s.name); });
-            row.addEventListener('mouseleave', () => { radar.hideOverlay(); compareMetrics(dna, null); });
-            row.addEventListener('click', () => chooseStation(s.name));
             modalSimilarList.appendChild(row);
         });
     }
@@ -5732,22 +5729,26 @@
         modalRadar.innerHTML = '';
         modalSimilarList.innerHTML = '';
 
+        // both requests start now; the similar list doesn't wait for the stats
+        const similarList = fetch(`${SIMILAR_URL}${encodeURIComponent(station)}?n=40`)
+            .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+        similarList.catch(() => {});   // a failure is handled in loadSimilar
         loadDNA().then(dna => {
             if (modalContainer.dataset.station !== station) return;   // modal moved on while loading
             const vec = dna.radar && dna.radar[station];
             if (!vec || (dna.totals[station] || 0) < DNA_MIN_TOTAL) return;
-            return loadSimilar(dna, station).then(similar => drawStationDNA(dna, station, vec, similar));
+            return loadSimilar(dna, station, similarList).then(similar => drawStationDNA(dna, station, vec, similar));
         }).catch(err => console.error('DNA fetch failed:', err));
     }
 
     // You Might Like comes from the server (/dna/similar), the same list the app gets.
     // If that call fails (e.g. older server), fall back to the in-page calculation.
     const SIMILAR_URL = DNA_URL.replace(/\/data$/, '/similar/');
-    function loadSimilar(dna, station) {
+    function loadSimilar(dna, station, pending) {
         const showable = name => name !== station && dna.radar[name] && info && info[name] &&
             info[name].status !== 'Offline' && document.getElementById(name);
-        return fetch(`${SIMILAR_URL}${encodeURIComponent(station)}?n=40`)
-            .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+        return (pending || fetch(`${SIMILAR_URL}${encodeURIComponent(station)}?n=40`)
+            .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }))
             .then(list => list.filter(x => showable(x.station)).slice(0, SIMILAR_COUNT)
                               .map(x => ({ name: x.station, pct: x.pct })))
             .catch(() => similarStations(dna, station, SIMILAR_COUNT));
@@ -6142,7 +6143,6 @@
         tile.className = 'shelf-tile';
         tile.dataset.id = id;
         tile.innerHTML = `
-            <p class="info-icon">ⓘ</p>
             <div class="logo-and-overlay">
                 <div class="play-overlay">
                     <svg viewBox="0 0 100 100" width="60%" height="60%">
@@ -6155,8 +6155,10 @@
                 <div class="shelf-name"></div>
                 <div class="shelf-oneliner"></div>
             </div>`;
-        tile.querySelector('.info-icon').addEventListener('click', e => { e.stopPropagation(); openModal(id); });
-        tile.addEventListener('click', () => chooseStation(id));
+        tile.addEventListener('click', e => {
+            if (e.target.closest('.logo-and-overlay')) chooseStation(id);
+            else openModal(id);
+        });
         return tile;
     }
 
@@ -6267,26 +6269,38 @@
     // copy of it, re-copied whenever the original changes (now playing, status,
     // favourite, playing), so it looks and works the same. The original's ids
     // come off the copy (the player finds things by id), and clicks are wired to
-    // the same actions: play, ⓘ for info, ☆ to favourite (those two are inline).
+    // the same actions: the logo plays, the rest opens info, ☆ to favourite (inline).
     function mirrorBlock(slot) {
         const id = slot.dataset.id;
         const src = document.getElementById(id);
         if (!src || !src.classList.contains('a-station-container')) return;
+        // as many blocks across as the main grid, plus a third of the next one
+        // peeking in at the right edge, so it's clear the row scrolls
         const anyBlock = document.querySelector('#streams-container .a-station-container');
-        const w = src.offsetWidth || (anyBlock && anyBlock.offsetWidth) || 0;
-        if (w) slot.style.width = w + 'px';
+        const full = src.offsetWidth || (anyBlock && anyBlock.offsetWidth) || 0;
+        const row = slot.parentElement;
+        if (full && row && row.clientWidth) {
+            const cols = Math.max(1, Math.round(row.clientWidth / full));
+            const n = row.querySelectorAll('.shelf-block-slot').length;
+            slot.style.width = (n > cols ? row.clientWidth / (cols + 0.33) : full) + 'px';
+        } else if (full) {
+            slot.style.width = full + 'px';
+        }
         const state = src.className + '|' + src.innerHTML;
         if (slot._state === state) return;
         slot._state = state;
         const copy = src.cloneNode(true);
         copy.removeAttribute('id');
+        copy.classList.remove('fresh');
+        copy.style.display = '';          // search and tags only filter All stations
         copy.removeAttribute('draggable');
         copy.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
         copy.querySelectorAll('audio').forEach(a => a.remove());
         copy.dataset.id = id;
         copy.addEventListener('click', e => {
-            if (e.target.closest('.info-icon, .favorite-star, a')) return;
-            chooseStation(id);
+            if (e.target.closest('.favorite-star, a')) return;
+            if (e.target.closest('.logo-and-overlay')) chooseStation(id);
+            else openModal(id);
         });
         slot.replaceChildren(copy);
     }
@@ -6297,20 +6311,29 @@
     function fillCardRow(row, ids, style) {
         style = ['cards', 'tiles'].includes(style) ? style : 'text';
         if (style === 'tiles') {
-            const sig = 'tiles' + JSON.stringify(ids);
+            // phones: small tiles exactly like Recently played; wider screens: the station blocks
+            const phone = window.matchMedia('(max-aspect-ratio: 8/10)').matches;
+            const sig = 'tiles' + (phone ? ':phone' : '') + JSON.stringify(ids);
             if (row.dataset.sig !== sig) {
                 row.dataset.sig = sig;
                 row.textContent = '';
                 row.classList.remove('as-cards', 'as-text');
                 row.classList.add('as-tiles');
-                ids.forEach(id => {
+                row.classList.toggle('as-small', phone);
+                if (phone) ids.forEach(id => row.appendChild(buildShelfTile(id)));
+                else ids.forEach(id => {
                     const slot = document.createElement('div');
                     slot.className = 'shelf-block-slot';
                     slot.dataset.id = id;
                     row.appendChild(slot);
                 });
             }
-            row.querySelectorAll('.shelf-block-slot').forEach(mirrorBlock);
+            if (phone) {
+                row.querySelectorAll('.shelf-tile').forEach(updateShelfTile);
+                syncShelfPlaying();
+            } else {
+                row.querySelectorAll('.shelf-block-slot').forEach(mirrorBlock);
+            }
             return;
         }
         const parts = ids.map(id => [id, decodeHtmlEntities(info[id].bmoDesc || ''), info[id].logo || '']);
@@ -6386,6 +6409,23 @@
         if (Array.isArray(cached)) { pickedShelves = cached; shelvesKnown = true; }
     } catch (e) {}
 
+    // "Random order" shelves: shuffled once per visit, so the minute-by-minute
+    // refresh doesn't reorder them; a new shuffle only when the stations change
+    const shelfOrder = {};
+    function shelfIds(sh, ids) {
+        if (!sh.shuffle) return ids;
+        const key = String(sh.id), sig = ids.slice().sort().join('\n');
+        const kept = shelfOrder[key];
+        if (kept && kept.sig === sig) return kept.ids;
+        const out = ids.slice();
+        for (let i = out.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [out[i], out[j]] = [out[j], out[i]];
+        }
+        shelfOrder[key] = { sig, ids: out };
+        return out;
+    }
+
     function renderPickedShelves() {
         const root = document.getElementById('picked-shelves');
         if (!root || !info) return;
@@ -6411,7 +6451,7 @@
             }
             if (sh.auto) return;
             // Small logos shows no blurb, so it doesn't need one; the other styles do
-            const ids = (sh.stations || []).filter(id => info[id] && !info[id].hidden && (sh.style === 'tiles' || info[id].bmoDesc));
+            const ids = shelfIds(sh, (sh.stations || []).filter(id => info[id] && !info[id].hidden && (sh.style === 'tiles' || info[id].bmoDesc)));
             const key = String(sh.id);
             let sec = root.querySelector(`.picked-shelf[data-shelf="${key}"]`);
             if (!ids.length) { if (sec) sec.remove(); return; }
@@ -6966,11 +7006,13 @@
         const st = info[x.station];
         const row = document.createElement('div');
         row.className = 'match-row';
-        row.innerHTML = `<img src="${mEsc(st.logo)}" alt=""><div class="t"><div class="n"></div><div class="m"></div></div><p class="info-icon">ⓘ</p>`;
+        row.innerHTML = `<img src="${mEsc(st.logo)}" alt=""><div class="t"><div class="n"></div><div class="m"></div></div>`;
         row.querySelector('.n').textContent = x.station;
         row.querySelector('.m').textContent = meta;
-        row.querySelector('.info-icon').addEventListener('click', e => { e.stopPropagation(); openModal(x.station); });
-        row.addEventListener('click', () => chooseStation(x.station));
+        row.addEventListener('click', e => {
+            if (e.target.closest('img')) chooseStation(x.station);
+            else openModal(x.station);
+        });
         return row;
     }
 
@@ -6999,13 +7041,14 @@
                     <div class="n"></div>
                     ${st.location ? `<div class="loc">${mEsc(st.location)}</div>` : ''}
                 </div>
-                <p class="info-icon">ⓘ</p>
             </div>
             ${st.bmoDesc ? `<div class="blurb">${mEsc(decodeHtmlEntities(st.bmoDesc))}</div>` : ''}
             <div class="why">${why.join(' ')}</div>`;
         el.querySelector('.n').textContent = x.station;
-        el.querySelector('.info-icon').addEventListener('click', e => { e.stopPropagation(); openModal(x.station); });
-        el.querySelector('.match-top-head').addEventListener('click', () => chooseStation(x.station));
+        el.querySelector('.match-top-head').addEventListener('click', e => {
+            if (e.target.closest('img')) chooseStation(x.station);
+            else openModal(x.station);
+        });
         return el;
     }
 
