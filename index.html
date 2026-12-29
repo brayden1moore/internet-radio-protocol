@@ -281,7 +281,7 @@
         </div>
 
         <div id="player">
-            <div id="player-favorite" role="button" title="Favorite"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2.8 14.7,9 21.3,9.3 16.2,13.6 17.9,20.2 12,16.5 6.1,20.2 7.8,13.6 2.7,9.3 9.3,9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></div>
+            <div id="player-favorite" role="button" title="Favorite"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2.4 14.8,8.8 21.7,9.2 16.4,13.7 18.2,20.6 12,16.8 5.8,20.6 7.6,13.7 2.3,9.2 9.2,8.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></div>
             <div id="player-controls">
             <div id="player-prev" class="player-step" title="Previous station" role="button"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="20,3 20,21 6,12"/><rect x="3" y="3" width="3" height="18"/></svg></div>
             <div id="player-icons">
@@ -1781,14 +1781,14 @@
             position: absolute; right: 74px; top: 0; height: 100%; z-index: 20;
             display: flex; align-items: center; cursor: pointer; padding: 0 6px;
         }
-        #player-favorite svg { width: 24px; height: 24px; display: block; }
+        #player-favorite svg { width: 28px; height: 28px; display: block; }   /* = the link icon's size and weight */
         #player-favorite.on polygon { fill: currentColor; }
         #player-favorite:hover { opacity: 0.6; }
         @media (min-aspect-ratio: 8/10) {
             #player #player-things { max-width: calc(100% - 150px); }   /* room for the star and share */
         }
         /* phones: the station on top, its logo lined up with the page's left edge;
-           below it share on the left, back / play / forward in the middle, favorite on the right */
+           below it favorite on the left, back / play / forward in the middle, share on the right */
         @media (max-aspect-ratio: 8/10) {
             html #player {
                 flex-wrap: wrap; align-content: flex-start; justify-content: space-between;
@@ -1804,13 +1804,13 @@
                 flex: 0 0 72px; height: 54px; padding-bottom: 4px; box-sizing: border-box;
                 display: flex; align-items: center; cursor: pointer;
             }
-            #player #player-favorite { order: 4; padding-right: 17.5px; justify-content: flex-end; }
+            #player #player-favorite { order: 2; padding-left: 17.5px; justify-content: flex-start; }
             #player #player-favorite { position: static; }
             #player #player-controls { order: 3; gap: 28px; height: 54px; padding-bottom: 4px; box-sizing: border-box; }
             #player-controls #player-icons, #player-controls .player-step { margin: 0; }
             #player #share-icon {
-                order: 2; position: static; width: auto; margin: 0;
-                padding-left: 17.5px; justify-content: flex-start;
+                order: 4; position: static; width: auto; margin: 0;
+                padding-right: 17.5px; justify-content: flex-end;
             }
         }
 
