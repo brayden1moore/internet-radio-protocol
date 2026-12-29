@@ -2858,14 +2858,16 @@
         }
         .card-row.as-cards::-webkit-scrollbar { display: none; }
 
-        /* "tiles" shelves: small logo tiles, exactly like Recently played */
+        /* "tiles" shelves: copies of the regular station blocks from All stations, in one sideways row */
         .card-row.as-tiles {
-            display: flex; flex-wrap: nowrap; gap: 10px; padding-left: 0;
+            display: flex; flex-wrap: nowrap; gap: 0; padding-left: 0;
             overflow-x: auto; overflow-y: hidden;
             scrollbar-width: none; -webkit-overflow-scrolling: touch;
             font-size: inherit; line-height: normal; letter-spacing: normal;
         }
         .card-row.as-tiles::-webkit-scrollbar { display: none; }
+        .shelf-block-slot { flex: 0 0 auto; }                 /* width set from the real block (see mirrorBlock) */
+        .shelf-block-slot > .a-station-container { width: 100%; height: 100%; box-sizing: border-box; }
         .lcard {
             flex: 0 0 auto; display: flex; width: calc(2.9 * var(--lc)); height: var(--lc);
             color: inherit; cursor: pointer; overflow: hidden;
@@ -4506,6 +4508,7 @@
             }
             localStorage.setItem('favorites', JSON.stringify(favorites));
             distributeFavorites(favorites);
+            if (typeof renderShelves === 'function') renderShelves();   // shelf copies pick up the star
         }
 
         document.addEventListener('DOMContentLoaded', () => {
@@ -6179,6 +6182,7 @@
         const on = audio && !audio.paused;
         document.querySelectorAll('.shelf-tile, .tentry, .lcard').forEach(t =>
             t.classList.toggle('playing', on && t.dataset.id === current));
+        document.querySelectorAll('.shelf-block-slot').forEach(mirrorBlock);   // copies follow the real block
     }
 
     function renderShelves() {
@@ -6259,6 +6263,34 @@
     window.addEventListener('resize', () => document.querySelectorAll('.lcard').forEach(fitCardDesc));
     if (document.fonts) document.fonts.ready.then(() => document.querySelectorAll('.lcard').forEach(fitCardDesc));
 
+    // A "Small logos" shelf shows the station's real block from All stations: a
+    // copy of it, re-copied whenever the original changes (now playing, status,
+    // favourite, playing), so it looks and works the same. The original's ids
+    // come off the copy (the player finds things by id), and clicks are wired to
+    // the same actions: play, ⓘ for info, ☆ to favourite (those two are inline).
+    function mirrorBlock(slot) {
+        const id = slot.dataset.id;
+        const src = document.getElementById(id);
+        if (!src || !src.classList.contains('a-station-container')) return;
+        const anyBlock = document.querySelector('#streams-container .a-station-container');
+        const w = src.offsetWidth || (anyBlock && anyBlock.offsetWidth) || 0;
+        if (w) slot.style.width = w + 'px';
+        const state = src.className + '|' + src.innerHTML;
+        if (slot._state === state) return;
+        slot._state = state;
+        const copy = src.cloneNode(true);
+        copy.removeAttribute('id');
+        copy.removeAttribute('draggable');
+        copy.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
+        copy.querySelectorAll('audio').forEach(a => a.remove());
+        copy.dataset.id = id;
+        copy.addEventListener('click', e => {
+            if (e.target.closest('.info-icon, .favorite-star, a')) return;
+            chooseStation(id);
+        });
+        slot.replaceChildren(copy);
+    }
+
     // draws a shelf: 'text' = one paragraph ("Name, a hidden gem..."),
     // 'cards' = a sideways row of logo + name + blurb cards,
     // 'tiles' = small logo tiles, the same as Recently played
@@ -6271,11 +6303,14 @@
                 row.textContent = '';
                 row.classList.remove('as-cards', 'as-text');
                 row.classList.add('as-tiles');
-                ids.forEach(id => row.appendChild(buildShelfTile(id)));
+                ids.forEach(id => {
+                    const slot = document.createElement('div');
+                    slot.className = 'shelf-block-slot';
+                    slot.dataset.id = id;
+                    row.appendChild(slot);
+                });
             }
-            // like Recently played: refresh logo, name and the scrolling now-playing line every time
-            row.querySelectorAll('.shelf-tile').forEach(updateShelfTile);
-            syncShelfPlaying();
+            row.querySelectorAll('.shelf-block-slot').forEach(mirrorBlock);
             return;
         }
         const parts = ids.map(id => [id, decodeHtmlEntities(info[id].bmoDesc || ''), info[id].logo || '']);
