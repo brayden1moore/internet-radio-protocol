@@ -326,7 +326,7 @@
         </div>
 
         <!-- card shelves: Recently added, then the hand-picked ones (edited at /dna/admin) -->
-        <div id="shelf-stack" lang="en">   <!-- lang lets long titles hyphenate -->
+        <div id="shelf-stack" lang="en" hidden>   <!-- lang lets long titles hyphenate -->
             <!-- Recently added is one of the shelves: on/off, name and place are set at /dna/admin -->
             <div id="picked-shelves">
                 <div id="added" class="card-shelf" hidden>
@@ -2814,6 +2814,7 @@
            air gets 4 (double width, same height) with its logo as a badge. Dense
            flow back-fills gaps. Each shelf's label sits over its top-left corner. */
         #shelf-stack { display: flex; flex-direction: column; gap: 20px; margin: 36px 0 20px; }
+        #shelf-stack[hidden] { display: none; }   /* no shelf showing: no extra space either */
         #picked-shelves { display: contents; }
         .card-shelf { position: relative; }
         .card-shelf[hidden] { display: none; }
@@ -6349,6 +6350,8 @@
             keep.add(key);
         });
         root.querySelectorAll('.picked-shelf').forEach(sec => { if (!keep.has(sec.dataset.shelf)) sec.remove(); });
+        const stack = document.getElementById('shelf-stack');
+        if (stack) stack.hidden = !stack.querySelector('.card-shelf:not([hidden])');
     }
 
     function loadPickedShelves() {
