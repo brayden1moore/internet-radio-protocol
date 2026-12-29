@@ -3191,7 +3191,7 @@ async function open_(){
   localStorage.setItem('oneradio-admin-key', KEY);
   shelves = await r.json();
   try { stations = await (await fetch('/info?cacheBust=' + Math.random())).json(); } catch (e) { stations = {}; }
-  $('#stations').innerHTML = Object.keys(stations).sort((a,b)=>a.localeCompare(b))
+  $('#stations').innerHTML = Object.keys(stations).filter(n => !stations[n].hidden).sort((a,b)=>a.localeCompare(b))
     .map(n => `<option value="${n.replace(/"/g,'&quot;')}">`).join('');
   $('#login').hidden = true; $('#app').hidden = false;
   render(); setStatus('');
@@ -3210,6 +3210,7 @@ async function loadDescs(){
 function renderDescs(){
   const q = $('#dfilter').value.trim().toLowerCase(), missing = $('#dmissing').checked;
   const names = Object.keys(stations).sort((a,b) => a.localeCompare(b))
+    .filter(n => !stations[n].hidden)
     .filter(n => !q || n.toLowerCase().includes(q))
     .filter(n => !missing || !(n in dchanges ? dchanges[n] : descs[n]));
   const list = $('#dlist'); list.innerHTML = '';
@@ -3220,7 +3221,6 @@ function renderDescs(){
     row.innerHTML = `<img alt=""><div class="dn"></div><textarea></textarea>`;
     if (st.logo) row.querySelector('img').src = st.logo; else row.querySelector('img').style.visibility = 'hidden';
     row.querySelector('.dn').textContent = n;
-    if (st.hidden) row.querySelector('.dn').insertAdjacentHTML('beforeend', '<small>hidden</small>');
     const ta = row.querySelector('textarea');
     ta.value = n in dchanges ? dchanges[n] : (descs[n] || '');
     ta.oninput = () => {

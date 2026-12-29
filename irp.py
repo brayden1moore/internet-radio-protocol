@@ -817,21 +817,20 @@ class Stream:
             self.show_logo = None
             self.status = "Offline"
 
-            # Airtime: the block on now ("Tuesday Replays") is in currentShow,
-            # the recording playing inside it is in current.metadata
+            # Airtime: the block on now ("Tuesday Replays") is in currentShow and
+            # only decides Live / Re-Run; the recording playing inside it is in current.metadata
             show = (extract_value(info, ['currentShow', 0, 'name']) or '').strip()
             current = info.get('current') or {}
             meta = current.get('metadata') or {}
             title = (meta.get('track_title') or '').strip()
             artist = (meta.get('artist_name') or '').strip()
-            if title and artist:
-                episode = f'{title} by {artist}'
-            else:
-                episode = (current.get('name') or title).strip()
-
-            if episode:
-                self.now_playing = episode
-                self.now_playing_subtitle = show or None
+            # the recordings are shows: track_title is the show/episode
+            # ("Theory Therapy"), artist_name the host or label ("Low End Theroists")
+            if title:
+                self.now_playing = title
+                self.now_playing_subtitle = artist or None
+            elif current.get('name'):
+                self.now_playing = current['name'].strip()
             elif show:
                 self.now_playing = show
             if self.now_playing:
