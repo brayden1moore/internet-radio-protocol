@@ -179,6 +179,7 @@
                                                 <a class="a-link" id="modal-insta-link" target="_blank" href=""><img class="view-icon" src="assets/igicon.png"></a>
                                                 <a class="a-link" id="modal-stream-link" target="_blank" href=""><img class="view-icon" src="assets/streamicon.png"></a>
                                                 <a class="a-link info-link" id="modal-info-link" target="_blank" href=""><img class="view-icon" src="assets/codeicon.png"></a>
+                                                <span class="a-link" id="modal-favorite" role="button" title="Favorite"><svg class="view-icon" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,2.8 14.7,9 21.3,9.3 16.2,13.6 17.9,20.2 12,16.5 6.1,20.2 7.8,13.6 2.7,9.3 9.3,9" fill="none" stroke="#000" stroke-width="1.6" stroke-linejoin="round"/></svg></span>
                                     </div>
                                 </div>
                                 <div id="modal-station-location"></div>
@@ -1200,7 +1201,7 @@
 
     #modal-station-location {
         background-color: #00acff;
-        border: 1px solid white;
+        border: none;
         width: fit-content;
         padding: 4px;
         margin-top: 7px;
@@ -1459,6 +1460,14 @@
     #modal-name-and-location {
         margin-left: -2px;
     }
+    /* the favorite star: one more button like the links beside it; filled when favorited */
+    #modal-favorite { cursor: pointer; user-select: none; -webkit-user-select: none; margin-right: 0; }
+    #modal-info-link { margin-right: 5px; }      /* .info-link drops its gap; the star comes after it now */
+    #modal-favorite svg { display: block; box-sizing: content-box; }
+    #modal-favorite.on polygon { fill: #000; }
+    /* play button over the logo on hover, like the station blocks */
+    #modal-logo-and-overlay { cursor: pointer; }
+    #modal-logo-and-overlay:hover .play-overlay { display: flex; }
 
     #modal-content {
         padding: 20px;
@@ -3438,6 +3447,18 @@
             modalLogoAndPlayOverlay.onclick = function(event) {
                 chooseStation(station);
             };
+            modalFavorite.onclick = () => { toggleFavorite(station); updateModalFavorite(); };
+            updateModalFavorite();
+        }
+
+        const modalFavorite = document.getElementById('modal-favorite');
+        function updateModalFavorite() {
+            const id = modalContainer.dataset.station || modalName.textContent;
+            let favs = [];
+            try { favs = JSON.parse(localStorage.getItem('favorites')) || []; } catch (e) {}
+            const on = favs.includes(id);
+            modalFavorite.classList.toggle('on', on);
+            modalFavorite.title = on ? 'Remove from favorites' : 'Favorite';
         }
 
         const introDiv = document.getElementById('intro-div');
@@ -4533,6 +4554,7 @@
             localStorage.setItem('favorites', JSON.stringify(favorites));
             distributeFavorites(favorites);
             if (typeof renderShelves === 'function') renderShelves();   // shelf copies pick up the star
+            if (typeof updateModalFavorite === 'function') updateModalFavorite();
         }
 
         document.addEventListener('DOMContentLoaded', () => {
@@ -6239,6 +6261,28 @@
             t.classList.toggle('playing', on && t.dataset.id === current));
         document.querySelectorAll('.shelf-block-slot').forEach(mirrorBlock);   // copies follow the real block
     }
+
+    // The shelf copies follow the real blocks' classes (pulsing while loading,
+    // playing, offline). The class can change after the audio events fire, so
+    // watch the blocks themselves rather than wait for the next event.
+    (function watchBlockClasses() {
+        let queued = false;
+        const sync = () => {
+            if (queued) return;
+            queued = true;
+            requestAnimationFrame(() => {
+                queued = false;
+                document.querySelectorAll('.shelf-block-slot').forEach(mirrorBlock);
+            });
+        };
+        const obs = new MutationObserver(list => {
+            if (list.some(m => m.target.classList && m.target.classList.contains('a-station-container'))) sync();
+        });
+        ['favorites-container', 'streams-container', 'mixtapes-container', 'offline-container'].forEach(cid => {
+            const el = document.getElementById(cid);
+            if (el) obs.observe(el, { attributes: true, attributeFilter: ['class'], subtree: true });
+        });
+    })();
 
     function renderShelves() {
         const root = document.getElementById('shelves');
