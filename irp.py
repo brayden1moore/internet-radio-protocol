@@ -1871,7 +1871,7 @@ class Stream:
             self.now_playing = extract_value(info, ['metadata'])
             self.status = "Live"
 
-        elif self.name == 'KWPX Cowpoke Radio':
+        elif self.name == 'Cowpoke Radio':
             info = requests.get(self.info_link, timeout=TIMEOUT).json()
             self.now_playing = extract_value(info, ['nowplaying'])
             if ' - ' in self.now_playing:
@@ -4016,7 +4016,7 @@ Stream(
     song_basis = False,
 ),
 Stream(
-    name = 'KWPX Cowpoke Radio',
+    name = 'Cowpoke Radio',
     added = '2026-12-19',
     logo = "https://internetradioprotocol.org/logos/cowpoke.png",
     location = 'Banta',
