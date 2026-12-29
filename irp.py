@@ -3013,7 +3013,7 @@ Stream(
 Stream(
         name = "Voices Radio",
         added = '2025-04-22',
-        logo = "https://internetradioprotocol.org/logos/voices.jpeg",
+        logo = "https://internetradioprotocol.org/logos/voices.png",
         location = "London",
         country = "GB",
         lat = 51.5074456,
