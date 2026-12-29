@@ -812,25 +812,35 @@ class Stream:
             info = requests.get(self.info_link, timeout=TIMEOUT).json()
 
             self.now_playing = None
+            self.now_playing_subtitle = None
             self.additional_info = None
             self.show_logo = None
             self.status = "Offline"
 
-            try:
-                self.now_playing = info['currentShow'][0]['name']
-                self.now_playing_subtitle = info['current']['track_title'] + ' by '+ info['current']['artist_name']
-                self.status = "Live"
-            except:
-                try:
-                    self.now_playing = info['currentShow'][0]['name']
-                    self.status = "Live"
-                except:
-                    pass
+            # Airtime: the block on now ("Tuesday Replays") is in currentShow,
+            # the recording playing inside it is in current.metadata
+            show = (extract_value(info, ['currentShow', 0, 'name']) or '').strip()
+            current = info.get('current') or {}
+            meta = current.get('metadata') or {}
+            title = (meta.get('track_title') or '').strip()
+            artist = (meta.get('artist_name') or '').strip()
+            if title and artist:
+                episode = f'{title} by {artist}'
+            else:
+                episode = (current.get('name') or title).strip()
 
-            try:
-                self.show_logo = info['metadata']['artwork_url']
-            except:
-                self.show_logo = None
+            if episode:
+                self.now_playing = episode
+                self.now_playing_subtitle = show or None
+            elif show:
+                self.now_playing = show
+            if self.now_playing:
+                replay = re.search(r'replay|re-run|rerun|repeat', show, re.I)
+                self.status = 'Re-Run' if replay else 'Live'
+
+            # artwork only when the file has some; the API sends "&;amp;" in the link
+            if meta.get('artwork') and meta.get('artwork_url'):
+                self.show_logo = meta['artwork_url'].replace('&;amp;', '&').replace('&amp;', '&')
         
         elif self.name == 'BFF.fm':
             info = requests.get(self.info_link, timeout=TIMEOUT).json()
@@ -2385,7 +2395,8 @@ Stream(
         soundcloud_link = None,
         archive_link = None,
         genres = ['Jazz'],
-        hidden=True
+        hidden=False,
+        bmo_desc="A classic American mainstream jazz station."
 ),
 Stream(
         name = "KQED",
