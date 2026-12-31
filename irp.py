@@ -4156,7 +4156,7 @@ def get_mixtapes():
             bandcamp_link = "",
             soundcloud_link = "",
             archive_link = "",
-            hidden = False if 'Xmas' not in i['title'] or datetime.today().month() == 12 else True,
+            hidden = False,
             status = 'Re-Run',
             category = "Mixtape",
             genres=genres
