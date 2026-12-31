@@ -1142,7 +1142,7 @@
     }
 
     .category-header {
-        margin-top: 42px;                /* every heading sits 42px below the content above it */
+        margin-top: var(--section-gap);  /* every heading: the same gap as between Listen and Shows on now */
         border: 1px solid white;
         font-family: 'Favorit';
         letter-spacing: -0.05em;
@@ -2150,11 +2150,11 @@
         #favorites-container {
             display: none;
             margin-top: -0.5px;               /* starts right under its heading, like the other rows */
-            margin-bottom: 42px !important;   /* = the gap above every heading */
+            margin-bottom: var(--section-gap) !important;   /* = the gap above every heading */
         }
-        #favorites-header { margin-top: 4.5px; }   /* first on the page when there are favorites, like Shows on now */
+        #favorites-header { margin-top: var(--first-gap); }   /* first on the page when there are favorites, like Shows on now */
         #favorites-header[hidden] { display: none; }
-        #shows-now { margin-top: 4.5px; }   /* the page already starts 23.5px below the top bar; together 28px */
+        #shows-now { margin-top: var(--first-gap); }   /* the page already starts 23.5px below the top bar */
 
         .big-top-margin {
             margin-top: 0px !important;
@@ -2825,7 +2825,7 @@
         #finder { display: none !important; }
 
         /* ---- songs we've heard ---- */
-        #heard { margin-bottom: 20px; }   /* same as Recently played */
+        #heard { margin-bottom: 0; }
         #heard[hidden] { display: none; }
         /* today's playlist links, right of the "Songs we've heard" title */
         #daily-links { margin-left: auto; padding-right: 8px; display: flex; gap: 10px; align-items: center; }
@@ -2907,7 +2907,13 @@
         .card-shelf .shelf-label { border-left: 0; margin-left: 0; }   /* heading text flush with the shelf below */
         #shelf-stack[hidden] { display: none; }
         #picked-shelves { display: contents; }
-        .card-shelf { margin-bottom: 20px; }
+        /* One gap between every section: 28px (the space under Listen), half that on
+           phones. The headings carry it; the sections themselves add no margin below,
+           which would otherwise win over a smaller gap. */
+        :root { --section-gap: 28px; --first-gap: 4.5px; }            /* 23.5px page top + 4.5 = 28 */
+        @media (max-aspect-ratio: 8/10) { :root { --section-gap: 14px; --first-gap: -9.5px; } }
+        .card-shelf, #heard, #shelves, .streams-container { margin-bottom: 0; }
+        #offline-container { margin-bottom: 25px; }   /* the last list, above the footer */
         .card-shelf[hidden] { display: none; }
         .card-row {
             margin: -0.5px 0 0; padding-left: 1px;       /* right under the heading like Shows; lines up with its first letter */
@@ -2931,9 +2937,9 @@
             font-size: inherit; line-height: normal; letter-spacing: normal;
         }
         .card-row.as-cards::-webkit-scrollbar { display: none; }
-        /* Songs and Logos shelves: a black line along the top of the row */
-        #heard-row, .card-row.as-cards { border-top: 1px solid #000; }
-        .dark #heard-row, .dark .card-row.as-cards { border-top-color: #fff; }
+        /* Songs and Logos shelves: a light grey line along the top of the row */
+        #heard-row, .card-row.as-cards { border-top: 1px solid rgb(243, 243, 243); }
+        .dark #heard-row, .dark .card-row.as-cards { border-top-color: var(--line); }
 
         /* "tiles" shelves: copies of the regular station blocks from All stations, in one sideways row */
         .card-row.as-tiles {
@@ -2984,14 +2990,15 @@
         }
         .lcard.playing { background-color: #FFFF00; color: #000; }
         @media (max-aspect-ratio: 8/10) {
-            .card-row.as-cards { --lc: 110px; }
+            .card-row.as-cards { --lc: 100px; gap: 16px; }
+            .card-row.as-cards .lcard { width: calc((100vw - 37px) * 0.8); }   /* leaves the next card peeking in */
             .lcard-name { font-size: 14pt; }
         }
         .dark .lcard img { border-color: #1c1c1c; }
         .dark .lcard:hover, .dark .lcard.playing { color: #000; }
 
         /* ---- recently played shelf ---- */
-        #shelves { margin-bottom: 20px; }
+        #shelves { margin-bottom: 0; }
         .shelf[hidden] { display: none; }
         .shelf-header { justify-content: space-between; }
         .shelf-clear {
@@ -6349,7 +6356,8 @@
     document.getElementById('player-prev').addEventListener('click', () => playerPrev());
     document.getElementById('player-next').addEventListener('click', () => playerNext());
     // a shelf heading's title
-    function setShelfHeader(header, title) {
+    function setShelfHeader(header, title, count) {
+        if (count) title = `${title} (${count})`;      // rows that scroll say how many they hold
         if (header.textContent !== title) header.textContent = title;
     }
 
@@ -6636,7 +6644,8 @@
         if (added) {
             added.hidden = !recentCount || (shelvesKnown && !recent);
             if (recent) {
-                setShelfHeader(added.querySelector('.shelf-label'), recent.title);
+                setShelfHeader(added.querySelector('.shelf-label'), recent.title,
+                               recent.style && recent.style !== 'text' ? recentCount : 0);
             }
         }
         pickedShelves.forEach(sh => {
@@ -6659,7 +6668,7 @@
                 sec.dataset.shelf = key;
                 sec.innerHTML = `<div class="category-header shelf-label"></div><div class="card-row"></div>`;
             }
-            setShelfHeader(sec.querySelector('.shelf-label'), sh.title);
+            setShelfHeader(sec.querySelector('.shelf-label'), sh.title, sh.style && sh.style !== 'text' ? ids.length : 0);
             // move a section only when it is out of place: moving a node replays its fade-in
             const want = prev ? prev.nextElementSibling : root.firstElementChild;
             if (want !== sec) root.insertBefore(sec, want);
